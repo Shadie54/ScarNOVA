@@ -1,0 +1,221 @@
+// =============================================================================
+// 03_UTILS.SCAR
+// Základné utility - logovanie, klikanie, èasové a rect helpery.
+// Závislosti: 00_types.scar, 01_constants.scar, 02_globals.scar
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// LOGOVANIE
+// -----------------------------------------------------------------------------
+
+procedure Log(level: string; msg: string);
+begin
+  WriteLn('[' + FormatDateTime('HH:NN:SS', Now) + '] [' + level + '] ' + msg);
+end;
+
+procedure LogInfo(msg: string);
+begin
+  Log(LOG_INFO, msg);
+end;
+
+procedure LogWarn(msg: string);
+begin
+  Log(LOG_WARN, msg);
+end;
+
+procedure LogError(msg: string);
+begin
+  Log(LOG_ERROR, msg);
+end;
+
+// -----------------------------------------------------------------------------
+// KLIKANIE A MYŠ
+// -----------------------------------------------------------------------------
+
+// ¼udsky-vyzerajúci klik s malım náhodnım rozptylom.
+procedure ClickAt(x, y: integer);
+begin
+  SetMousePos(x, y);
+  Wait(50 + Random(80));
+  ClickMouse(x, y, false);
+  Wait(50 + Random(80));
+end;
+
+// Krátky náhodnı wait - pouívaj namiesto pevnıch Wait() volaní.
+procedure RandomWait(baseMs: integer);
+begin
+  Wait(baseMs + Random(Config.Timing.RandomWait));
+end;
+
+// -----------------------------------------------------------------------------
+// RECT HELPERY
+// -----------------------------------------------------------------------------
+
+// Vytvorí TSBRect z 4 súradníc.
+function MakeRect(x1, y1, x2, y2: integer): TSBRect;
+begin
+  Result.x1 := x1;
+  Result.y1 := y1;
+  Result.x2 := x2;
+  Result.y2 := y2;
+end;
+
+// Kontrola, èi rect obsahuje platné (nenulové) hodnoty.
+// Pouíva sa pri fallbacku z auto-detekcie na manuálne súradnice.
+function IsRectValid(r: TSBRect): boolean;
+begin
+  Result := (r.x1 > 0) and (r.y1 > 0) and (r.x2 > r.x1) and (r.y2 > r.y1);
+end;
+
+// String reprezentácia rectu pre logy.
+function RectToStr(r: TSBRect): string;
+begin
+  Result := '[' + IntToStr(r.x1) + ',' + IntToStr(r.y1) + 
+            ' - ' + IntToStr(r.x2) + ',' + IntToStr(r.y2) + ']';
+end;
+
+// Stred obdånika.
+procedure RectCenter(r: TSBRect; var cx, cy: integer);
+begin
+  cx := (r.x1 + r.x2) div 2;
+  cy := (r.y1 + r.y2) div 2;
+end;
+
+// -----------------------------------------------------------------------------
+// ÈASOVÉ HELPERY
+// -----------------------------------------------------------------------------
+
+// Ko¾ko milisekúnd uplynulo od štartu bota.
+function ElapsedMs: integer;
+begin
+  Result := GetSystemTime - StartTime;
+end;
+
+// Ko¾ko sekúnd uplynulo od štartu bota.
+function ElapsedSec: integer;
+begin
+  Result := ElapsedMs div 1000;
+end;
+
+// Ko¾ko hodín uplynulo od štartu bota (celoèíselne).
+function ElapsedHours: integer;
+begin
+  Result := ElapsedMs div 3600000;
+end;
+
+// -----------------------------------------------------------------------------
+// Skontroluje a zavrie prípadné vyskakovacie okná (daily bonus, nechtiac
+// otvorené menu, missclick pop-upy). Rieši aj VIACERO okien naraz -
+// opakuje zatváranie, kım nieèo nájde (do POPUP_CLOSE_MAX_ATTEMPTS).
+//
+// Relogin tlaèidlo (vıpadok pripojenia) sa rieši samostatne - po kliku
+// èaká dlhší, vyhradenı èas (LOGIN_RECONNECT_TIMEOUT_MS) na znovupripojenie,
+// keïe server môe potrebova èas na odpoveï.
+//
+// Vracia true, ak bolo zatvorené aspoò jedno okno (informatívne, volajúci
+// nemusí vısledok nijako spracova).
+// -----------------------------------------------------------------------------
+
+function CheckAndClosePopups: boolean;
+var
+  x, y, attempts: integer;
+  elapsed: integer;
+  reconnected: boolean;
+begin
+  Result := false;
+
+  // Relogin má prioritu a vlastnú logiku èakania - over ho prvı.
+  if FindBitmapTol(x, y, Bmp_UI_LoginMessage, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  begin
+    LogWarn('CheckAndClosePopups: relogin tlaèidlo nájdené - pripojenie pravdepodobne vypadlo.');
+    ClickAt(x, y);
+    RandomWait(Config.Timing.RandomWait);
+
+    elapsed := 0;
+    reconnected := false;
+
+    while elapsed < LOGIN_RECONNECT_TIMEOUT_MS do
+    begin
+      Wait(1000);
+      elapsed := elapsed + 1000;
+
+      if not FindBitmapTol(x, y, Bmp_UI_LoginMessage, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+      begin
+        reconnected := true;
+        Break;
+      end;
+    end;
+
+    if reconnected then
+      LogInfo('CheckAndClosePopups: znovupripojenie úspešné (' + IntToStr(elapsed) + ' ms).')
+    else
+      LogError('CheckAndClosePopups: znovupripojenie NEUSPELO do ' +
+               IntToStr(LOGIN_RECONNECT_TIMEOUT_MS) + ' ms - skontroluj hru manuálne.');
+
+    Result := true;
+    Exit;   // po relogine sa netreba naháòa za benımi popupmi v tej istej kontrole
+  end;
+
+  // Bené pop-upy - zatváraj opakovane, kım nieèo nájdeš (viac okien naraz)
+  attempts := 0;
+  while attempts < POPUP_CLOSE_MAX_ATTEMPTS do
+  begin
+    if FindBitmapTol(x, y, Bmp_UI_CloseMessage, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+    begin
+      LogInfo('CheckAndClosePopups: zatváram okno (CloseMessage) [' + IntToStr(x) + ',' + IntToStr(y) + '].');
+      ClickAt(x, y);
+      RandomWait(Config.Timing.RandomWait);
+      Wait(300);
+      Result := true;
+      attempts := attempts + 1;
+      Continue;
+    end;
+
+    if FindBitmapTol(x, y, Bmp_UI_CloseMessage2, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+    begin
+      LogInfo('CheckAndClosePopups: zatváram okno (CloseMessage2) [' + IntToStr(x) + ',' + IntToStr(y) + '].');
+      ClickAt(x, y);
+      RandomWait(Config.Timing.RandomWait);
+      Wait(300);
+      Result := true;
+      attempts := attempts + 1;
+      Continue;
+    end;
+
+    // Ani jedna bitmapa sa nenašla - iadne ïalšie okno, koniec
+    Break;
+  end;
+
+  if attempts >= POPUP_CLOSE_MAX_ATTEMPTS then
+    LogWarn('CheckAndClosePopups: dosiahnutı strop ' + IntToStr(POPUP_CLOSE_MAX_ATTEMPTS) +
+            ' zatvorenıch okien - mono stále nieèo zostalo otvorené.');
+end;
+
+// -----------------------------------------------------------------------------
+// Presunie kurzor min. 300px prec od aktualnej pozicie, nahodnym smerom,
+// orezane na hranice obrazovky. Rieši hover-tooltip problem (napr. info-okienko
+// nad UI prvkom skresluje jeho bitmapu) bez zavislosti na jednom pevnom bode.
+// Zdielana viacerymi modulmi (repair, zoom).
+// -----------------------------------------------------------------------------
+procedure MoveMouseAway;
+var
+  curX, curY, newX, newY, angleDeg: integer;
+  angleRad: extended;
+  dist: integer;
+begin
+  GetMousePos(curX, curY);
+
+  angleDeg := Random(360);
+  angleRad := angleDeg * PI / 180;
+  dist := 300 + Random(100);
+
+  newX := curX + Round(dist * Cos(angleRad));
+  newY := curY + Round(dist * Sin(angleRad));
+
+  if newX < 10 then newX := 10;
+  if newX > SCREEN_WIDTH - 10 then newX := SCREEN_WIDTH - 10;
+  if newY < 10 then newY := 10;
+  if newY > SCREEN_HEIGHT - 10 then newY := SCREEN_HEIGHT - 10;
+
+  SetMousePos(newX, newY);
+end;

@@ -1,0 +1,335 @@
+// =============================================================================
+// 07_SETTINGS.SCAR
+// Perzistencia nastavenÌ formul·ra - ulozenie/nacitanie cez WriteINI/ReadINI
+// do settings.ini vedla hlavneho .scar suboru (ScriptPath).
+// DynamickÈ zoznamy (NPC/Monsters/Loot) sa ukladaj˙ ako premenliv˝ poËet
+// poloûiek: [NPCList] Count=3, Item1=Wave_Breaker, Enabled1=1, ...
+// Zavislosti: 00-05, 06_configform (TConfigForm, TDynList, ConfigForm)
+// =============================================================================
+
+function SettingsFilePath: string;
+begin
+  Result := ScriptPath + 'settings.ini';
+end;
+
+function BoolToIniStr(b: boolean): string;
+begin
+  if b then
+    Result := '1'
+  else
+    Result := '0';
+end;
+
+procedure SetCheckBoxValue(cb: TCheckBox; value: boolean);
+begin
+  cb.Checked := value;
+  if value then
+    cb.State := cbChecked
+  else
+    cb.State := cbUnchecked;
+end;
+
+// -----------------------------------------------------------------------------
+// UloûÌ obsah jednÈho dynamickÈho zoznamu do INI sekcie.
+// Form·t: Count=N, Item1=VariantName, Enabled1=1/0, Item2=..., ...
+// Poradie poloûiek v INI = poradie v zozname = priorita.
+// -----------------------------------------------------------------------------
+procedure SaveDynList(var list: TDynList; section, path: string);
+var i: integer;
+begin
+  WriteINI(section, 'Count', IntToStr(list.ItemCount), path);
+  for i := 1 to list.ItemCount do
+  begin
+    WriteINI(section, 'Item' + IntToStr(i), list.ItemNames[i], path);
+    WriteINI(section, 'Enabled' + IntToStr(i), BoolToIniStr(list.ChkItems[i].Checked), path);
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// UloûÌ Config.BM (nie UI kontrolky!) do INI sekcie. Form·t: Count=N,
+// Item1=Name, Enabled1=1/0, Slot1=0-9, Item2=..., ...
+// »Ìta z d·tovÈho Config.BM, nie z ConfigForm.BMList - ten uû mÙûe byù
+// v Ëase volania zniËen˝ cez FreeForm, a ËÌtanie TComboBox.ItemIndex
+// z UI po FreeForm spÙsobovalo zamrznutie (ThreadSafeCall deadlock).
+// Config.BM je v tomto bode uû korektne naplnen˝ (ShowConfigForm to robÌ
+// pred volanÌm FreeForm).
+// -----------------------------------------------------------------------------
+procedure SaveBMConfig(section, path: string);
+var i: integer;
+begin
+  WriteINI(section, 'Count', IntToStr(Config.BM.EntryCount), path);
+  for i := 1 to Config.BM.EntryCount do
+  begin
+    WriteINI(section, 'Item' + IntToStr(i), Config.BM.Entries[i].Name, path);
+    WriteINI(section, 'Enabled' + IntToStr(i), BoolToIniStr(Config.BM.Entries[i].Enabled), path);
+    WriteINI(section, 'Slot' + IntToStr(i), IntToStr(Config.BM.Entries[i].SlotKey - VK_KEY_0), path);
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// NaËÌta obsah jednÈho dynamickÈho zoznamu z INI sekcie a vytvorÌ
+// zodpovedaj˙ce UI riadky (checkbox + label + remove tlaËidlo).
+// OnRemoveClick = per-z·loûkov˝ handler (rovnak˝ ako pri DynListAddItem).
+// -----------------------------------------------------------------------------
+procedure LoadDynList(var list: TDynList; section, path: string;
+                      OnRemoveClick: TNotifyEvent);
+var
+  cnt, i, y: integer;
+  variantName: string;
+  isEnabled: boolean;
+  isValidVariant: boolean;
+  j: integer;
+begin
+  cnt := StrToIntDef(ReadINI(section, 'Count', path), 0);
+  if cnt <= 0 then
+    Exit;
+  if cnt > MAX_DYN_ITEMS then
+    cnt := MAX_DYN_ITEMS;
+
+  for i := 1 to cnt do
+  begin
+    variantName := ReadINI(section, 'Item' + IntToStr(i), path);
+    isEnabled := ReadINI(section, 'Enabled' + IntToStr(i), path) = '1';
+
+    if variantName = '' then
+      Continue;
+
+    // Over, Ëi variant existuje v master liste (ochrana proti zastaral˝m
+    // z·znamom v settings.ini po zmazanÌ bitmapy z 05_bitmaps.scar)
+    isValidVariant := false;
+    for j := 1 to list.MasterCount do
+    begin
+      if list.MasterNames[j] = variantName then
+      begin
+        isValidVariant := true;
+        Break;
+      end;
+    end;
+
+    if not isValidVariant then
+    begin
+      LogWarn('LoadDynList: variant "' + variantName + '" nie je v master liste (zastaraly zaznam?) - preskakujem.');
+      Continue;
+    end;
+
+    list.ItemCount := list.ItemCount + 1;
+    list.ItemNames[list.ItemCount] := variantName;
+    y := DYN_LIST_TOP + (list.ItemCount - 1) * DYN_ITEM_HEIGHT;
+
+    list.ChkItems[list.ItemCount] := TCheckBox.Create(ConfigForm.Form1);
+    with list.ChkItems[list.ItemCount] do
+    begin
+      Parent := list.ScrollBox; Left := DYN_LIST_LEFT; Top := y; Width := 20; Height := 17;
+      Caption := '';
+      Checked := isEnabled;
+      if isEnabled then State := cbChecked else State := cbUnchecked;
+    end;
+
+    list.LblItems[list.ItemCount] := TLabel.Create(ConfigForm.Form1);
+    with list.LblItems[list.ItemCount] do
+    begin
+      Parent := list.ScrollBox; Left := DYN_LIST_LEFT + 22; Top := y + 2;
+      Caption := VariantNameToLabel(variantName);
+    end;
+
+    list.BtnRemove[list.ItemCount] := TButton.Create(ConfigForm.Form1);
+    with list.BtnRemove[list.ItemCount] do
+    begin
+      Parent := list.ScrollBox; Left := 280; Top := y; Width := 25; Height := 20;
+      Caption := 'X'; OnClick := OnRemoveClick;
+    end;
+  end;
+
+  list.LblStatus.Caption := 'Poloûiek: ' + IntToStr(list.ItemCount);
+  LogInfo('LoadDynList [' + section + ']: naËÌtan˝ch ' + IntToStr(list.ItemCount) + ' poloûiek.');
+end;
+
+// -----------------------------------------------------------------------------
+// NaËÌta obsah BM zoznamu z INI sekcie a vytvorÌ zodpovedaj˙ce UI riadky
+// (checkbox + label + slot combo + remove tlaËidlo). Na rozdiel od
+// LoadDynList sa neoveruje voËi master listu bitm·p (BM zoznam je pevn˝,
+// nez·visl˝ od TargetBitmaps) - len voËi MAX_QUICKBELT_ENTRIES stropu.
+// -----------------------------------------------------------------------------
+procedure LoadBMList(var bml: TBonusMapListUI; section, path: string;
+                     OnRemoveClick: TNotifyEvent);
+var
+  cnt, i, y, slotIdx: integer;
+  itemName: string;
+  isEnabled: boolean;
+begin
+  cnt := StrToIntDef(ReadINI(section, 'Count', path), 0);
+  if cnt <= 0 then
+    Exit;
+  if cnt > MAX_QUICKBELT_ENTRIES then
+    cnt := MAX_QUICKBELT_ENTRIES;
+
+  for i := 1 to cnt do
+  begin
+    itemName := ReadINI(section, 'Item' + IntToStr(i), path);
+    isEnabled := ReadINI(section, 'Enabled' + IntToStr(i), path) = '1';
+    slotIdx := StrToIntDef(ReadINI(section, 'Slot' + IntToStr(i), path), 0);
+
+    if itemName = '' then
+      Continue;
+
+    bml.ItemCount := bml.ItemCount + 1;
+    bml.ItemNames[bml.ItemCount] := itemName;
+    y := DYN_LIST_TOP + (bml.ItemCount - 1) * DYN_ITEM_HEIGHT;
+
+    bml.ChkItems[bml.ItemCount] := TCheckBox.Create(ConfigForm.Form1);
+    with bml.ChkItems[bml.ItemCount] do
+    begin
+      Parent := bml.ScrollBox; Left := DYN_LIST_LEFT; Top := y; Width := 20; Height := 17;
+      Caption := '';
+      Checked := isEnabled;
+      if isEnabled then State := cbChecked else State := cbUnchecked;
+    end;
+
+    bml.LblItems[bml.ItemCount] := TLabel.Create(ConfigForm.Form1);
+    with bml.LblItems[bml.ItemCount] do
+    begin
+      Parent := bml.ScrollBox; Left := DYN_LIST_LEFT + 22; Top := y + 2;
+      Caption := itemName;
+    end;
+
+    bml.CmbSlot[bml.ItemCount] := TComboBox.Create(ConfigForm.Form1);
+    with bml.CmbSlot[bml.ItemCount] do
+    begin
+      Parent := bml.ScrollBox; Left := 220; Top := y; Width := 60; Height := 21;
+      Style := csDropDownList;
+      Items.Add('0'); Items.Add('1'); Items.Add('2'); Items.Add('3'); Items.Add('4');
+      Items.Add('5'); Items.Add('6'); Items.Add('7'); Items.Add('8'); Items.Add('9');
+      if (slotIdx >= 0) and (slotIdx <= 9) then
+        ItemIndex := slotIdx
+      else
+        ItemIndex := 0;
+    end;
+
+    bml.BtnRemove[bml.ItemCount] := TButton.Create(ConfigForm.Form1);
+    with bml.BtnRemove[bml.ItemCount] do
+    begin
+      Parent := bml.ScrollBox; Left := 290; Top := y; Width := 25; Height := 20;
+      Caption := 'X'; OnClick := OnRemoveClick;
+    end;
+  end;
+
+  bml.LblStatus.Caption := 'Poloûiek: ' + IntToStr(bml.ItemCount);
+  LogInfo('LoadBMList [' + section + ']: naËÌtan˝ch ' + IntToStr(bml.ItemCount) + ' poloûiek.');
+end;
+
+// -----------------------------------------------------------------------------
+// LoadBMList vytv·ra TComboBox objekty (slot 0-9 dropdown) - tie musia byù
+// vytvorenÈ cez ThreadSafeCall, inak doch·dza k deadlocku (overenÈ testom).
+// Na rozdiel od LoadDynList (len TCheckBox/TLabel/TButton), ktor· funguje
+// aj mimo ThreadSafeCall.
+// -----------------------------------------------------------------------------
+procedure LoadBMList_Wrapper;
+begin
+  LoadBMList(ConfigForm.BMList, 'BonusMapsList', SettingsFilePath, @BMListItemRemoveClick);
+end;
+
+procedure LoadBMList_SafeCall;
+var v: TVariantArray;
+begin
+  SetLength(v, 0);
+  ThreadSafeCall('LoadBMList_Wrapper', v);
+end;
+
+// -----------------------------------------------------------------------------
+// PredvyplnÌ formul·r uloûen˝mi hodnotami zo settings.ini, ak existuje.
+// -----------------------------------------------------------------------------
+procedure ApplySettingsToForm;
+var
+  path: string;
+  navIdx: integer;
+begin
+  path := SettingsFilePath;
+
+  if not FileExists(path) then
+  begin
+    LogInfo('ApplySettingsToForm: settings.ini este neexistuje, pouzivam defaulty.');
+    Exit;
+  end;
+
+  // Z·klad
+  ConfigForm.edtHours.Text := ReadINI('General', 'HoursToRun', path);
+  ConfigForm.cmbMapTheme.ItemIndex := StrToIntDef(ReadINI('General', 'MapTheme', path), 0);
+  SetCheckBoxValue(ConfigForm.chkAvoidIslands, ReadINI('General', 'AvoidIslands', path) = '1');
+
+  // Repair
+  SetCheckBoxValue(ConfigForm.chkRepairWhileWorking, ReadINI('Repair', 'WhileWorking', path) = '1');
+  ConfigForm.tbTryBelowPercent.Position := StrToIntDef(ReadINI('Repair', 'TryBelowPercent', path), 80);
+  ConfigForm.tbForceAtPercent.Position := StrToIntDef(ReadINI('Repair', 'ForceAtPercent', path), 20);
+  SetCheckBoxValue(ConfigForm.chkFullBeforeAttack, ReadINI('Repair', 'FullBeforeAttack', path) = '1');
+  SetCheckBoxValue(ConfigForm.chkUseEmergencyRevive, ReadINI('Repair', 'UseEmergencyRevive', path) = '1');
+  ConfigForm.tbReviveDelay.Position := StrToIntDef(ReadINI('Repair', 'AutoReviveDelaySec', path), 3);
+
+  ConfigForm.lblTryBelowVal.Caption := IntToStr(ConfigForm.tbTryBelowPercent.Position) + '%';
+  ConfigForm.lblForceAtVal.Caption := IntToStr(ConfigForm.tbForceAtPercent.Position) + '%';
+  ConfigForm.lblReviveDelayVal.Caption := IntToStr(ConfigForm.tbReviveDelay.Position) + 's';
+
+  // Navig·cia
+  navIdx := StrToIntDef(ReadINI('Strategy', 'NavMode', path), 0);
+  ConfigForm.rbNavNPC.Checked := (navIdx = 0);
+  ConfigForm.rbNavChest.Checked := (navIdx = 1);
+  ConfigForm.rbNavTravel.Checked := (navIdx = 2);
+
+  // Priorita kategÛriÌ
+  ConfigForm.CatPriorityOrder[1] := IndexToHuntCategory(StrToIntDef(ReadINI('Strategy', 'CatP1', path), 0));
+  ConfigForm.CatPriorityOrder[2] := IndexToHuntCategory(StrToIntDef(ReadINI('Strategy', 'CatP2', path), 1));
+  ConfigForm.CatPriorityOrder[3] := IndexToHuntCategory(StrToIntDef(ReadINI('Strategy', 'CatP3', path), 2));
+  RefreshCatPriorityListBox(0);
+
+  // DynamickÈ zoznamy
+  LoadDynList(ConfigForm.NPCList, 'NPCList', path, @NPCRemoveClick);
+  LoadDynList(ConfigForm.MonstersList, 'MonstersList', path, @MonstersRemoveClick);
+  LoadDynList(ConfigForm.LootList, 'LootList', path, @LootRemoveClick);
+
+  // BonusovÈ mapy
+  ConfigForm.edtMinDist.Text := ReadINI('BonusMaps', 'MinDistPixels', path);
+  ConfigForm.edtMaxDist.Text := ReadINI('BonusMaps', 'MaxDistPixels', path);
+  LoadBMList_SafeCall;
+
+  LogInfo('ApplySettingsToForm: nastavenia nacitane z ' + path);
+end;
+
+// -----------------------------------------------------------------------------
+// UloûÌ aktu·lny Config + dynamickÈ zoznamy do settings.ini.
+// -----------------------------------------------------------------------------
+procedure SaveSettingsFromConfig;
+var
+  path: string;
+begin
+  path := SettingsFilePath;
+
+  // Z·klad
+  WriteINI('General', 'HoursToRun', IntToStr(Config.HoursToRun), path);
+  WriteINI('General', 'MapTheme', IntToStr(Config.MapTheme), path);
+  WriteINI('General', 'AvoidIslands', BoolToIniStr(Config.AvoidIslands), path);
+
+  // Repair
+  WriteINI('Repair', 'WhileWorking', BoolToIniStr(Config.Repair.WhileWorking), path);
+  WriteINI('Repair', 'TryBelowPercent', IntToStr(Config.Repair.TryBelowPercent), path);
+  WriteINI('Repair', 'ForceAtPercent', IntToStr(Config.Repair.ForceAtPercent), path);
+  WriteINI('Repair', 'FullBeforeAttack', BoolToIniStr(Config.Repair.FullBeforeAttack), path);
+  WriteINI('Repair', 'UseEmergencyRevive', BoolToIniStr(Config.Repair.UseEmergencyRevive), path);
+  WriteINI('Repair', 'AutoReviveDelaySec', IntToStr(Config.Repair.AutoReviveDelaySec), path);
+
+  // Navig·cia + priorita
+  WriteINI('Strategy', 'NavMode', IntToStr(Ord(Config.NavMode)), path);
+  WriteINI('Strategy', 'CatP1', IntToStr(HuntCategoryToIndex(Config.HuntPriority[1])), path);
+  WriteINI('Strategy', 'CatP2', IntToStr(HuntCategoryToIndex(Config.HuntPriority[2])), path);
+  WriteINI('Strategy', 'CatP3', IntToStr(HuntCategoryToIndex(Config.HuntPriority[3])), path);
+
+  // DynamickÈ zoznamy
+  SaveDynList(ConfigForm.NPCList, 'NPCList', path);
+  SaveDynList(ConfigForm.MonstersList, 'MonstersList', path);
+  SaveDynList(ConfigForm.LootList, 'LootList', path);
+
+  // BonusovÈ mapy
+  WriteINI('BonusMaps', 'MinDistPixels', IntToStr(Config.BM.MinDistPixels), path);
+  WriteINI('BonusMaps', 'MaxDistPixels', IntToStr(Config.BM.MaxDistPixels), path);
+  SaveBMConfig('BonusMapsList', path);
+
+  LogInfo('SaveSettingsFromConfig: nastavenia ulozene do ' + path);
+end;

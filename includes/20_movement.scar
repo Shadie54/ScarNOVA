@@ -1,0 +1,237 @@
+// =============================================================================
+// 20_MOVEMENT.SCAR
+// Základné pohybové funkcie - navigácia lode po mape.
+//
+// Mechanika (overená testom v hre):
+//   - Klik na vodu (SeaMap)     -> loï ide TAM
+//   - Klik na cie¾ (vrak/NPC)   -> loï sa NEHÝBE, cie¾ sa len oznaèí
+//   - Medzerník (ToShip)        -> kamera SLEDUJE loï (auto-centrovanie)
+//   - W/A/S/D                   -> manuálny posun výrezu, ved¾ajší efekt:
+//                                  zruší auto-sledovanie kamery
+//   - Klik na minimapu          -> PRESUNIE VÝREZ hlavnej mapy (nie loï!)
+//
+// Poznámka k V (Drive kláves): pri ve¾kom zoome V posiela loï do STREDU
+// aktuálneho výrezu, èo pri ve¾kej ploche prebíja presnejší klik myšou.
+// Preto Drive používa LEN klik (s poistkou), žiadne V.
+//
+// Poistka proti zlyhanému kliku: druhý klik na novo nájdenú vodu v okruhu
+// 50px od pôvodného bodu (FindWaterNear).
+//
+// Detekcia "hýbe/stojí loï" presunutá do 21_ship_status.scar.
+//
+// Závislosti: 00-05, 11_detection_map (IsWaterAtPoint, MapThemes)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Nájde bod s vodou v okruhu (radius) od zadaného stredu. 3 pokusy.
+// -----------------------------------------------------------------------------
+
+function FindWaterNear(centerX, centerY, radius: integer; theme: TMapTheme;
+                       var foundX, foundY: integer): boolean;
+var
+  attempts, angleDeg, dist, candidateX, candidateY: integer;
+  angleRad: extended;
+begin
+  Result := false;
+
+  for attempts := 1 to 3 do
+  begin
+    angleDeg := Random(360);
+    angleRad := angleDeg * PI / 180;
+    dist := Random(radius);
+
+    candidateX := centerX + Round(dist * Cos(angleRad));
+    candidateY := centerY + Round(dist * Sin(angleRad));
+
+    if IsWaterAtPoint(candidateX, candidateY, theme) then
+    begin
+      foundX := candidateX;
+      foundY := candidateY;
+      Result := true;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Nájde náhodný bod s vodou v aktuálne vidite¾nom výreze (SeaMap).
+// -----------------------------------------------------------------------------
+
+function FindRandomWaterPointInViewport(var foundX, foundY: integer): boolean;
+var
+  attempts, candidateX, candidateY: integer;
+  theme: TMapTheme;
+begin
+  Result := false;
+  theme := MapThemes[Position.MapTheme];
+
+  for attempts := 1 to 15 do
+  begin
+    candidateX := Position.SeaMap.x1 + 100 + 
+                  Random(Position.SeaMap.x2 - Position.SeaMap.x1 - 200);
+    candidateY := Position.SeaMap.y1 + 100 + 
+                  Random(Position.SeaMap.y2 - Position.SeaMap.y1 - 200);
+
+    if IsWaterAtPoint(candidateX, candidateY, theme) then
+    begin
+      foundX := candidateX;
+      foundY := candidateY;
+      Result := true;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Vo¾ná navigácia: klikni na náhodnú vodu vo výreze, s poistným druhým klikom
+// na novo nájdenú vodu v okruhu 50px (žiadne V - prebilo by to klik pri
+// ve¾kom zoome).
+// -----------------------------------------------------------------------------
+
+procedure Drive;
+var
+  xx, yy, backupX, backupY: integer;
+  theme: TMapTheme;
+begin
+  theme := MapThemes[Position.MapTheme];
+
+  if FindRandomWaterPointInViewport(xx, yy) then
+  begin
+    ClickAt(xx, yy);
+    RandomWait(Config.Timing.RandomWait);
+
+    if FindWaterNear(xx, yy, 50, theme, backupX, backupY) then
+    begin
+      ClickAt(backupX, backupY);
+      RandomWait(Config.Timing.RandomWait);
+    end;
+  end
+  else
+    LogWarn('Drive: nenašiel vodu vo výreze.');
+end;
+
+// -----------------------------------------------------------------------------
+// Presunie vidite¾ný výrez hlavnej mapy kliknutím do NÁHODNÉHO KVADRANTU
+// minimapy (1-4), nie kdeko¾vek náhodne. Zaruèuje väèší, zmysluplný posun.
+// -----------------------------------------------------------------------------
+
+procedure MMMove;
+var
+  quarter: integer;
+  mmWidth, mmHeight, halfW, halfH: integer;
+  mx, my: integer;
+begin
+  quarter := 1 + Random(4);  // 1-4
+
+  mmWidth := Position.MiniMap.x2 - Position.MiniMap.x1;
+  mmHeight := Position.MiniMap.y2 - Position.MiniMap.y1;
+  halfW := mmWidth div 2;
+  halfH := mmHeight div 2;
+
+  case quarter of
+    1: begin  // horný ¾avý
+         mx := Position.MiniMap.x1 + 5 + Random(halfW - 10);
+         my := Position.MiniMap.y1 + 5 + Random(halfH - 10);
+       end;
+    2: begin  // horný pravý
+         mx := Position.MiniMap.x1 + halfW + 5 + Random(halfW - 10);
+         my := Position.MiniMap.y1 + 5 + Random(halfH - 10);
+       end;
+    3: begin  // dolný ¾avý
+         mx := Position.MiniMap.x1 + 5 + Random(halfW - 10);
+         my := Position.MiniMap.y1 + halfH + 5 + Random(halfH - 10);
+       end;
+    4: begin  // dolný pravý
+         mx := Position.MiniMap.x1 + halfW + 5 + Random(halfW - 10);
+         my := Position.MiniMap.y1 + halfH + 5 + Random(halfH - 10);
+       end;
+  end;
+
+  ClickAt(mx, my);
+  RandomWait(50);
+
+  LogInfo('MMMove: kvadrant ' + IntToStr(quarter) + ', klik [' + IntToStr(mx) + ',' + IntToStr(my) + ']');
+end;
+
+// -----------------------------------------------------------------------------
+// Vycentruje kameru a aktivuje sledovanie lode.
+// -----------------------------------------------------------------------------
+
+procedure Center;
+begin
+  PressVKey(Config.Keys.ToShip);
+end;
+
+// -----------------------------------------------------------------------------
+// Preruší auto-sledovanie kamery (ved¾ajší efekt stlaèenia pohybovej klávesy).
+// Použi pred presným klikaním na cie¾, aby výrez "zamrzol" na mieste.
+// -----------------------------------------------------------------------------
+
+procedure BreakCameraTracking;
+begin
+  VKeyDown(Config.Keys.MoveUp);
+  Wait(25);
+  VKeyUp(Config.Keys.MoveUp);
+end;
+
+// -----------------------------------------------------------------------------
+// Priamy lokálny pohyb - klikni na konkrétny bod, s poistným druhým klikom
+// na novo nájdenú vodu v okruhu 50px, ak by prvý klik zlyhal.
+// -----------------------------------------------------------------------------
+
+procedure MoveToPoint(x, y: integer);
+var
+  backupX, backupY: integer;
+  theme: TMapTheme;
+begin
+  ClickAt(x, y);
+  RandomWait(Config.Timing.RandomWait);
+
+  theme := MapThemes[Position.MapTheme];
+  if FindWaterNear(x, y, 50, theme, backupX, backupY) then
+  begin
+    ClickAt(backupX, backupY);
+    RandomWait(Config.Timing.RandomWait);
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Ve¾ký skok naprieè mapou - presunie výrez cez minimapu, potom pošle loï
+// do stredu tejto novej oblasti (Drive), a znova aktivuje sledovanie kamerou.
+// -----------------------------------------------------------------------------
+
+procedure LongRangeTravel;
+begin
+  MMMove;
+  Wait(200);
+  Drive;
+  Wait(200);
+  Center;
+end;
+
+// -----------------------------------------------------------------------------
+// Klikne na najbližšiu bodku daného typu na minimape (ak nejaká je), aby
+// posunul výrez tým smerom. LEN KLIK - žiadne èakanie na výsledok, žiadny
+// Drive. Volá sa pri KAŽDOM tiku MainTick, nezávisle od toho, èi loï pláva.
+// Efekt "skús viac bodiek" vzniká prirodzene z opakovaného volania cez tiky
+// (rovnaký princíp ako pôvodný NpcMMMove).
+// -----------------------------------------------------------------------------
+
+procedure MinimapDotMove(dotColor: integer);
+var
+  shipX, shipY, dotX, dotY: integer;
+begin
+  if not FindColor(shipX, shipY, Position.MMShipColor,
+                   Position.MiniMap.x1, Position.MiniMap.y1,
+                   Position.MiniMap.x2, Position.MiniMap.y2) then
+    Exit;
+
+  if FindColorSpiralTol(shipX, shipY, dotX, dotY, dotColor,
+                        Position.MiniMap.x1, Position.MiniMap.y1,
+                        Position.MiniMap.x2, Position.MiniMap.y2,
+                        MM_DOT_TOLERANCE) then
+  begin
+    ClickAt(dotX, dotY);
+    RandomWait(50);
+  end;
+end;

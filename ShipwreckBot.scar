@@ -1,0 +1,144 @@
+program ScarNova;
+
+// =============================================================================
+// SCAR NOVA
+// Bot pre Seafight - automatický lov vrakov, NPC a iných cie¾ov na mape.
+//
+// Inšpirované: trolleras9 + xRiDDi (2005)
+// Refaktor:    Shadie54 (2026)
+// =============================================================================
+
+// --- Všetky moduly ---
+{$I includes\00_types.scar}
+{$I includes\01_constants.scar}
+{$I includes\02_globals.scar}
+{$I includes\03_utils.scar}
+{$I includes\04_config.scar}
+{$I includes\05_bitmaps.scar}
+{$I includes\06_configform.scar}
+{$I includes\07_settings.scar}
+{$I includes\10_detection_gui.scar}
+{$I includes\11_detection_map.scar}
+{$I includes\12_detection_ship.scar}
+{$I includes\13_detection_targets.scar}
+{$I includes\14_zoom_control.scar}
+{$I includes\20_movement.scar}
+{$I includes\21_ship_status.scar}
+{$I includes\22_safety_islands.scar}
+{$I includes\31_repair.scar}
+{$I includes\30_combat.scar}
+{$I includes\32_loot.scar}
+{$I includes\33_el_dorado.scar}
+{$I includes\34_bonus_maps.scar}
+{$I includes\40_state.scar}
+{$I includes\90_positions.scar}
+{$I includes\99_cleanup.scar}
+
+
+// =============================================================================
+//
+//                     NASTAVENIA - TU UPRAVUJ
+//
+// =============================================================================
+
+procedure UserConfig;
+begin
+  // Klávesové skratky
+  Config.Keys.Fire        := 70;      // 'F'
+  Config.Keys.Drive       := 86;      // 'V'
+  Config.Keys.Repair      := 81;      // 'Q'
+  Config.Keys.ToShip      := 32;      // 'Space'
+  Config.Keys.AbortAttack := 69;      // 'E'
+  Config.Keys.Boarding    := 82;      // 'R'
+  Config.Keys.ToggleOpponent := 78;  // 'N'
+  Config.Keys.MoveUp      := 87;     // 'W'
+  Config.Keys.MoveDown    := 83;   // 'S'
+  Config.Keys.MoveLeft    := 65;   // 'A'
+  Config.Keys.MoveRight   := 68;   // 'D'
+
+  // Èasovanie (v milisekundách)
+  Config.Timing.StartWait     := 2500;
+  Config.Timing.CheckMoveWait := 1200;
+  Config.Timing.RandomWait    := 100;
+
+  // Manuálne súradnice GUI (fallback ak auto-detekcia zlyhá)
+  Config.Manual.SeaMap.x1 := 1;
+  Config.Manual.SeaMap.y1 := 66;
+  Config.Manual.SeaMap.x2 := 1918;
+  Config.Manual.SeaMap.y2 := 1028;
+
+  Config.Manual.MiniMap.x1 := 1738;
+  Config.Manual.MiniMap.y1 := 140;
+  Config.Manual.MiniMap.x2 := 1832;
+  Config.Manual.MiniMap.y2 := 235;
+
+  Config.Manual.RepButton.x1 := 551;
+  Config.Manual.RepButton.y1 := 693;
+  Config.Manual.RepButton.x2 := 591;
+  Config.Manual.RepButton.y2 := 733;
+
+  Config.Manual.AttackButton.x1 := 551;
+  Config.Manual.AttackButton.y1 := 314;
+  Config.Manual.AttackButton.x2 := 591;
+  Config.Manual.AttackButton.y2 := 356;
+end;
+
+// Špeciálne správanie konkrétnych variantov (mobilné NPC, munícia)
+procedure ConfigureMobileTargets;
+begin
+  RegisterMobileVariant('Crystal_Vuur');
+  SetMobileVariantEnabled('Crystal_Vuur', false);
+end;
+
+procedure ConfigureAmmoVariants;
+begin
+  RegisterAmmoForVariant('Crystal_Vuur', VK_KEY_1);
+  RegisterAmmoForVariant('Crystal_Raider', VK_KEY_1);
+  RegisterAmmoForVariant('Sal_Monella', VK_KEY_1);
+end;
+
+// =============================================================================
+//
+//                KONIEC NASTAVENÍ - NIŽŠIE UŽ NIÈ NEUPRAVUJ
+//
+// =============================================================================
+
+
+// =============================================================================
+// MAIN
+// =============================================================================
+begin
+  ClearDebug;
+  WriteLn('=== ' + BOT_NAME + ' ' + BOT_VERSION + ' ===');
+  WriteLn('Štart: ' + FormatDateTime('DD.MM.YYYY HH:MM:SS', Now));
+  WriteLn('');
+
+  StartTime := GetSystemTime;
+
+  UserConfig;
+
+  // LoadBitmaps PRED ShowConfigForm — formulár èerpá master list variantov
+  // priamo z TargetBitmaps (naplnených v LoadBitmaps), nie zo samostatného
+  // pevného zoznamu.
+  LoadBitmaps;
+  ConfigureMobileTargets;
+  ConfigureAmmoVariants;
+
+  if not ShowConfigForm then
+  begin
+    LogError('Konfiguracia zrusena pouzivatelom. Skript sa ukoncuje.');
+    TerminateScript;
+  end;
+
+  ProcessConfig;
+
+  LogInfo('Pauza pred detekciou: ' + IntToStr(Config.Timing.StartWait) + ' ms');
+  LogInfo('Prepni sa do okna Seafight!');
+  Wait(Config.Timing.StartWait);
+
+  DetectAllPositions;
+
+  RunMainLoop;
+
+  LogInfo('Bot ukonèil svoju prácu.');
+end.

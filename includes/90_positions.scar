@@ -1,0 +1,61 @@
+// =============================================================================
+// 90_POSITIONS.SCAR
+// Orchestr·cia ötartovej detekcie vöetk˝ch pozÌciÌ a mapovo-z·visl˝ch d·t.
+// Z·vislosti: 00-05, 10, 14, 20, 22 (Detect*, DetectGuildIsland, 
+// CalibrateZoomTrack, SetZoomLevel)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Re-inicializuje vöetko, Ëo je viazanÈ na OBSAH konkrÈtnej mapy.
+// -----------------------------------------------------------------------------
+
+procedure ReinitializeForNewMap;
+begin
+  LogInfo('=== ReinitializeForNewMap: (re)inicializujem mapovÈ d·ta ===');
+  if not ResolveMapTheme then
+  begin
+    LogError('ReinitializeForNewMap: nepodarilo sa urËiù mapov˙ tÈmu. Skript sa ukonËuje.');
+    TerminateScript;
+  end;
+  DetectGuildIsland;
+  LogInfo('=== ReinitializeForNewMap: hotovo ===');
+end;
+
+// -----------------------------------------------------------------------------
+// Hlavn˝ vstupn˝ bod - detekuje vöetky GUI prvky a inicializuje mapovÈ d·ta.
+// DeterminePrimarySearchMode odstr·nen· ó navig·ciu teraz riadi priamo
+// Config.NavMode (nastaven˝ vo formul·ri, uloûen˝ v settings.ini).
+// -----------------------------------------------------------------------------
+
+procedure DetectAllPositions;
+var
+  ok: boolean;
+begin
+  LogInfo('ZaËÌnam detekciu GUI prvkov...');
+  ok := true;
+
+  Position.MMShipColor := 65280;
+
+  if not DetectSeaMap    then ok := false;
+  if not DetectMiniMap   then ok := false;
+  if not DetectRepButton then ok := false;
+  if not DetectHpBar     then ok := false;
+  if not DetectAttackButton then ok := false;
+  DetectVoodooBar;
+
+  if not ok then
+  begin
+    LogError('Detekcia GUI zlyhala. Skript sa ukonËuje.');
+    TerminateScript;
+  end;
+
+  ReinitializeForNewMap;
+
+  CalibrateZoomTrack;
+  if Position.ZoomCalibrated then
+    SetZoomLevel(100)
+  else
+    LogWarn('DetectAllPositions: kalibracia zoomu zlyhala - truhlickova mapa bude bez farebnej detekcie fungovat menej spolahlivo.');
+
+  LogInfo('Vsetky pozicie uspesne detekovane.');
+end;

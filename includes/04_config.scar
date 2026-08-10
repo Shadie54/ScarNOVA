@@ -1,0 +1,76 @@
+// =============================================================================
+// 04_CONFIG.SCAR
+// Valid·cia a vyhodnotenie uûÌvateæskej konfigur·cie.
+// Z·vislosti: 00_types.scar, 01_constants.scar, 02_globals.scar, 03_utils.scar
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Kontrola, Ëi hodnoty konfigur·cie d·vaj˙ zmysel.
+// Vracia true ak je vöetko OK, false ak treba skript ukonËiù.
+// -----------------------------------------------------------------------------
+
+function ValidateConfig: boolean;
+begin
+  Result := true;
+
+  // HoursToRun musÌ byù kladnÈ
+  if Config.HoursToRun <= 0 then
+  begin
+    LogError('Config.HoursToRun musÌ byù > 0 (aktu·lne: ' + 
+             IntToStr(Config.HoursToRun) + ')');
+    Result := false;
+  end;
+
+  // MapTheme: 0 = auto, 1-3 = manu·l
+  if (Config.MapTheme < 0) or (Config.MapTheme > MAX_MAP_THEMES) then
+  begin
+    LogError('Config.MapTheme musÌ byù 0-3 (aktu·lne: ' + 
+             IntToStr(Config.MapTheme) + ')');
+    Result := false;
+  end;
+
+  // »asovania musia byù kladnÈ
+  if Config.Timing.StartWait < 0 then
+  begin
+    LogError('Config.Timing.StartWait musÌ byù >= 0');
+    Result := false;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// V˝pis konfigur·cie do konzoly (na debug ˙Ëely).
+// -----------------------------------------------------------------------------
+
+procedure PrintConfigSummary;
+var
+  themeStr: string;
+begin
+  WriteLn('');
+  WriteLn('--- S˙hrn konfigur·cie ---');
+  WriteLn('Beh:               ' + IntToStr(Config.HoursToRun) + ' hodÌn');
+  
+  if Config.MapTheme = MAP_THEME_AUTO then
+    themeStr := 'automatick· detekcia'
+  else
+    themeStr := IntToStr(Config.MapTheme) + ' (manu·l)';
+  WriteLn('Mapov· tÈma:       ' + themeStr);
+  
+  WriteLn('Vyh˝banie ostrovov: ' + BoolToStr(Config.AvoidIslands));
+  WriteLn('---------------------------');
+  WriteLn('');
+end;
+
+// -----------------------------------------------------------------------------
+// Hlavn˝ vstupn˝ bod - spracuj konfigur·ciu po UserConfig()
+// -----------------------------------------------------------------------------
+
+procedure ProcessConfig;
+begin
+  if not ValidateConfig then
+  begin
+    LogError('Konfigur·cia obsahuje chyby. Skript sa ukonËuje.');
+    TerminateScript;
+  end;
+
+  PrintConfigSummary;
+end;

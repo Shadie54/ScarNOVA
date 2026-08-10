@@ -1,0 +1,127 @@
+// =============================================================================
+// 14_ZOOM_CONTROL.SCAR
+// Ovládanie zoom posuvníka (truhlièková mapa) - drag handle, kalibrácia,
+// nastavenie na konkrétnu percentuálnu úroveò.
+// Závislosti: 00-05, 03_utils (MoveMouseAway)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Plynuly, postupny presun myse - Flash slidery casto ignoruju jeden velky
+// "teleport" skok (SetMousePos naraz), potrebuju viacero MOUSE_MOVE udalosti
+// za sebou, aby drag zaregistrovali ako realny.
+// -----------------------------------------------------------------------------
+procedure DragMouseSmooth(fromX, fromY, toX, toY: integer);
+var
+  i, curX, curY: integer;
+begin
+  for i := 1 to ZOOM_DRAG_STEPS do
+  begin
+    curX := fromX + Round((toX - fromX) * (i / ZOOM_DRAG_STEPS));
+    curY := fromY + Round((toY - fromY) * (i / ZOOM_DRAG_STEPS));
+    SetMousePos(curX, curY);
+    Wait(ZOOM_DRAG_STEP_WAIT_MS + Random(15));
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Potiahne handle z aktualnej pozicie na cielovy bod (jeden kompletny drag).
+// Po pusteni presunie mys prec (hover-fix), aby prip. tooltip neskreslil
+// nasledujuce hladanie bitmapy.
+// -----------------------------------------------------------------------------
+procedure DragHandleTo(fromX, fromY, toX, toY: integer);
+begin
+  SetMousePos(fromX, fromY);
+  Wait(100);
+  MouseBtnDown(fromX, fromY, mbLeft);
+  Wait(100);
+  DragMouseSmooth(fromX, fromY, toX, toY);
+  Wait(150);
+  MouseBtnUp(toX, toY, mbLeft);
+  MoveMouseAway;
+  Wait(300);
+end;
+
+// -----------------------------------------------------------------------------
+// Kalibracia oboch krajnych bodov zoom posuvnika (0% a 100%) cez overshoot.
+// Vypocita skutocny px/percent pomer namiesto predpokladaneho - zmerane, ze
+// realny krok NIE JE presne 10px/10% (je cca 9.4-9.5px), a chyba by sa inak
+// kumulativne zvacsovala so vzdialenostou od referencneho bodu.
+// -----------------------------------------------------------------------------
+procedure CalibrateZoomTrack;
+var
+  x, y, bottomY, topY: integer;
+begin
+  Position.ZoomCalibrated := false;
+
+  MoveMouseAway;
+  Wait(150);
+
+  if not FindBitmapTol(x, y, Bmp_ZoomHandle, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ZOOM_FIND_TOLERANCE) then
+  begin
+    LogWarn('CalibrateZoomTrack: handle sa nenasiel na starte kalibracie.');
+    Exit;
+  end;
+
+  DragHandleTo(x, y, x, y + ZOOM_OVERSHOOT);
+
+  if not FindBitmapTol(x, bottomY, Bmp_ZoomHandle, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ZOOM_FIND_TOLERANCE) then
+  begin
+    LogWarn('CalibrateZoomTrack: handle sa nenasiel po 0% kalibracii.');
+    Exit;
+  end;
+
+  DragHandleTo(x, bottomY, x, bottomY - ZOOM_OVERSHOOT - 100);
+
+  if not FindBitmapTol(x, topY, Bmp_ZoomHandle, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ZOOM_FIND_TOLERANCE) then
+  begin
+    LogWarn('CalibrateZoomTrack: handle sa nenasiel po 100% kalibracii.');
+    Exit;
+  end;
+
+  Position.ZoomBaseX := x;
+  Position.ZoomBottomY := bottomY;
+  Position.ZoomTopY := topY;
+  Position.ZoomPxPerPercent := (bottomY - topY) / 100;
+  Position.ZoomCalibrated := true;
+
+  LogInfo('CalibrateZoomTrack: OK, rozsah=' + IntToStr(bottomY - topY) +
+          'px, px/percent=' + FloatToStr(Position.ZoomPxPerPercent));
+end;
+
+// -----------------------------------------------------------------------------
+// Nastavi zoom posuvnik na danu percentualnu uroven (0,10,...,100). Ak
+// kalibracia este neprebehla, spusti ju automaticky (lazy - len ked je
+// zoom realne potrebny, napr. truhlickova mapa).
+// -----------------------------------------------------------------------------
+procedure SetZoomLevel(percent: integer);
+var
+  x, y, targetY: integer;
+begin
+  if not Position.ZoomCalibrated then
+  begin
+    CalibrateZoomTrack;
+    if not Position.ZoomCalibrated then
+    begin
+      LogWarn('SetZoomLevel: kalibracia zlyhala, zoom sa nezmeni.');
+      Exit;
+    end;
+  end;
+
+  MoveMouseAway;
+  Wait(150);
+
+  if not FindBitmapTol(x, y, Bmp_ZoomHandle, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ZOOM_FIND_TOLERANCE) then
+  begin
+    LogWarn('SetZoomLevel: handle sa nenasiel.');
+    Exit;
+  end;
+
+  targetY := Round(Position.ZoomBottomY - percent * Position.ZoomPxPerPercent);
+
+  DragHandleTo(x, y, Position.ZoomBaseX, targetY);
+
+  if FindBitmapTol(x, y, Bmp_ZoomHandle, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ZOOM_FIND_TOLERANCE) then
+    LogInfo('SetZoomLevel: nastavene na ' + IntToStr(percent) + '%.')
+  else
+    LogWarn('SetZoomLevel: handle sa po presune nenasiel - overenie zlyhalo.');
+end;

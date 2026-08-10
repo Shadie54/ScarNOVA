@@ -1,0 +1,1128 @@
+// =============================================================================
+// 06_CONFIGFORM.SCAR
+// Konfiguraèný formulár so záložkami (Hlavné / NPC / Monsters / Loot / BM).
+// Dynamické zoznamy na záložkách NPC/Monsters/Loot — znovupoužite¾ná
+// infraštruktúra cez TDynList record + zdie¾ané DynList* procedúry.
+// =============================================================================
+
+type
+  TDynList = record
+    Tab: TTabSheet;
+    ScrollBox: TScrollBox;
+    CmbVariants: TComboBox;
+    EdtSearch: TEdit;
+    BtnAdd: TButton;
+    LblStatus: TLabel;
+
+    ChkItems: array[1..MAX_DYN_ITEMS] of TCheckBox;
+    LblItems: array[1..MAX_DYN_ITEMS] of TLabel;
+    BtnRemove: array[1..MAX_DYN_ITEMS] of TButton;
+    ItemNames: array[1..MAX_DYN_ITEMS] of string;
+    ItemCount: integer;
+
+    Category: THuntCategory;
+
+    MasterNames: array[1..MAX_TARGET_BITMAPS] of string;
+    MasterLabels: array[1..MAX_TARGET_BITMAPS] of string;
+    MasterCount: integer;
+  end;  
+  
+  TBonusMapListUI = record
+    Tab: TTabSheet;
+    ScrollBox: TScrollBox;
+    CmbNames: TComboBox;
+    EdtSearch: TEdit;
+    BtnAdd: TButton;
+    LblStatus: TLabel;
+
+    ChkItems: array[1..MAX_QUICKBELT_ENTRIES] of TCheckBox;
+    LblItems: array[1..MAX_QUICKBELT_ENTRIES] of TLabel;
+    CmbSlot: array[1..MAX_QUICKBELT_ENTRIES] of TComboBox;
+    BtnRemove: array[1..MAX_QUICKBELT_ENTRIES] of TButton;
+    ItemNames: array[1..MAX_QUICKBELT_ENTRIES] of string;
+    ItemCount: integer;
+
+    MasterNames: array[1..15] of string;
+    MasterCount: integer;
+  end;  
+  
+  TConfigForm = record
+    Form1: TForm;
+    PageControl1: TPageControl;
+    TabGeneral: TTabSheet;
+    TabNPC: TTabSheet;
+    TabMonsters: TTabSheet;
+    TabLoot: TTabSheet;
+    TabBM: TTabSheet;
+    Button1: TButton;
+
+    // Hlavné: základ
+    lblHours: TLabel;
+    edtHours: TEdit;
+    lblMapTheme: TLabel;
+    cmbMapTheme: TComboBox;
+    chkAvoidIslands: TCheckBox;
+
+    // Hlavné: oprava
+    gbRepair: TGroupBox;
+    chkRepairWhileWorking: TCheckBox;
+    lblTryBelow: TLabel;
+    tbTryBelowPercent: TTrackBar;
+    lblTryBelowVal: TLabel;
+    lblForceAt: TLabel;
+    tbForceAtPercent: TTrackBar;
+    lblForceAtVal: TLabel;
+    chkFullBeforeAttack: TCheckBox;
+    chkUseEmergencyRevive: TCheckBox;
+    lblReviveDelay: TLabel;
+    tbReviveDelay: TTrackBar;
+    lblReviveDelayVal: TLabel;
+
+    // Hlavné: stratégia
+    gbStrategy: TGroupBox;
+    rbNavNPC: TRadioButton;
+    rbNavChest: TRadioButton;
+    rbNavTravel: TRadioButton;
+    gbCatPriority: TGroupBox;
+    lbCatPriority: TListBox;
+    btnCatUp: TButton;
+    btnCatDown: TButton;
+    CatPriorityOrder: array[1..3] of THuntCategory;  
+    lblMinDist: TLabel;
+    edtMinDist: TEdit;
+    lblMaxDist: TLabel;
+    edtMaxDist: TEdit;
+
+    // Dynamické zoznamy
+    NPCList: TDynList;
+    MonstersList: TDynList;
+    LootList: TDynList;
+
+    // BM
+    BMList: TBonusMapListUI;
+  end;
+
+var
+  ConfigForm: TConfigForm;
+
+// Forward deklarácie (07_settings.scar)
+procedure ApplySettingsToForm; forward;
+procedure SaveSettingsFromConfig; forward;
+
+// Forward deklarácie (13_detection_targets.scar)
+procedure SetTargetEnabled(variantName: string; enabled: boolean); forward;
+procedure SetTargetPriority(variantName: string; priority: integer); forward;
+procedure BuildTargetSearchOrder; forward;
+
+// =============================================================================
+// HELPER FUNKCIE
+// =============================================================================
+
+function MatchesCategory(tt: TTargetType; cat: THuntCategory): boolean;
+begin
+  case cat of
+    hcNPC:      Result := (tt = ttNPC);
+    hcMonsters: Result := (tt = ttShipwreck);
+    hcLoot:     Result := (tt = ttChest) or (tt = ttGlitzy);
+  else
+    Result := false;
+  end;
+end;
+
+function VariantNameToLabel(name: string): string;
+var i: integer;
+begin
+  Result := name;
+  for i := 1 to Length(Result) do
+  begin
+    if Result[i] = '_' then
+      Result[i] := ' ';
+  end;
+end;
+
+function LabelToVariantName(var list: TDynList; lbl: string): string;
+var i: integer;
+begin
+  Result := '';
+  for i := 1 to list.MasterCount do
+  begin
+    if list.MasterLabels[i] = lbl then
+    begin
+      Result := list.MasterNames[i];
+      Exit;
+    end;
+  end;
+end;
+
+function HuntCategoryToStr(cat: THuntCategory): string;
+begin
+  case cat of
+    hcNPC:      Result := 'NPC';
+    hcMonsters: Result := 'Monsters';
+  else
+    Result := 'Loot';
+  end;
+end;
+
+function HuntCategoryToIndex(cat: THuntCategory): integer;
+begin
+  case cat of
+    hcNPC:      Result := 0;
+    hcMonsters: Result := 1;
+  else
+    Result := 2;
+  end;
+end;
+
+function IndexToHuntCategory(idx: integer): THuntCategory;
+begin
+  case idx of
+    0: Result := hcNPC;
+    1: Result := hcMonsters;
+  else
+    Result := hcLoot;
+  end;
+end;
+
+// =============================================================================
+// DYNLIST PROCEDÚRY (zdie¾ané pre všetky 3 záložky)
+// =============================================================================
+
+procedure DynListBuildMaster(var list: TDynList);
+var
+  i, j: integer;
+  vName: string;
+  isDup: boolean;
+begin
+  list.MasterCount := 0;
+
+  for i := 1 to TargetBitmapCount do
+  begin
+    if not MatchesCategory(TargetBitmaps[i].TargetType, list.Category) then
+      Continue;
+
+    vName := TargetBitmaps[i].VariantName;
+
+    isDup := false;
+    for j := 1 to list.MasterCount do
+    begin
+      if list.MasterNames[j] = vName then
+      begin
+        isDup := true;
+        Break;
+      end;
+    end;
+
+    if (not isDup) and (list.MasterCount < MAX_TARGET_BITMAPS) then
+    begin
+      list.MasterCount := list.MasterCount + 1;
+      list.MasterNames[list.MasterCount] := vName;
+      list.MasterLabels[list.MasterCount] := VariantNameToLabel(vName);
+    end;
+  end;
+
+  LogInfo('DynListBuildMaster: kategória ' + HuntCategoryToStr(list.Category) +
+          ', ' + IntToStr(list.MasterCount) + ' unikátnych variantov.');
+end;
+
+procedure DynListFilterCombo(var list: TDynList);
+var
+  i: integer;
+  filter, lowerFilter, lowerLabel: string;
+begin
+  filter := list.EdtSearch.Text;
+  lowerFilter := Lowercase(filter);
+
+  list.CmbVariants.Items.Clear;
+
+  for i := 1 to list.MasterCount do
+  begin
+    lowerLabel := Lowercase(list.MasterLabels[i]);
+    if (filter = '') or (Pos(lowerFilter, lowerLabel) > 0) then
+      list.CmbVariants.Items.Add(list.MasterLabels[i]);
+  end;
+
+  if list.CmbVariants.Items.Count > 0 then
+    list.CmbVariants.ItemIndex := 0;
+end;
+
+procedure DynListRepositionItems(var list: TDynList; startFrom: integer);
+var i, y: integer;
+begin
+  for i := startFrom to list.ItemCount do
+  begin
+    y := DYN_LIST_TOP + (i - 1) * DYN_ITEM_HEIGHT;
+    list.ChkItems[i].Top := y;
+    list.ChkItems[i].Left := DYN_LIST_LEFT;
+    list.LblItems[i].Top := y + 2;
+    list.LblItems[i].Left := DYN_LIST_LEFT + 22;
+    list.BtnRemove[i].Top := y;
+    list.BtnRemove[i].Left := 280;
+  end;
+end;
+
+procedure DynListRemoveAtIndex(var list: TDynList; idx: integer);
+var i: integer;
+begin
+  if (idx < 1) or (idx > list.ItemCount) then
+    Exit;
+
+  list.ChkItems[idx].Visible := false;
+  list.LblItems[idx].Visible := false;
+  list.BtnRemove[idx].Visible := false;
+
+  for i := idx to list.ItemCount - 1 do
+  begin
+    list.ChkItems[i] := list.ChkItems[i + 1];
+    list.LblItems[i] := list.LblItems[i + 1];
+    list.BtnRemove[i] := list.BtnRemove[i + 1];
+    list.ItemNames[i] := list.ItemNames[i + 1];
+  end;
+
+  list.ItemCount := list.ItemCount - 1;
+  DynListRepositionItems(list, idx);
+  list.LblStatus.Caption := 'Položiek: ' + IntToStr(list.ItemCount);
+end;
+
+procedure DynListRemoveClick(var list: TDynList; Sender: TObject);
+var i: integer;
+begin
+  for i := 1 to list.ItemCount do
+  begin
+    if Sender = list.BtnRemove[i] then
+    begin
+      DynListRemoveAtIndex(list, i);
+      Exit;
+    end;
+  end;
+end;
+
+procedure DynListAddItem(var list: TDynList; OnRemoveClick: TNotifyEvent);
+var
+  selectedLabel, variantName: string;
+  y, i: integer;
+  alreadyAdded: boolean;
+begin
+  if list.CmbVariants.ItemIndex < 0 then
+    Exit;
+  if list.ItemCount >= MAX_DYN_ITEMS then
+    Exit;
+
+  selectedLabel := list.CmbVariants.Items[list.CmbVariants.ItemIndex];
+  variantName := LabelToVariantName(list, selectedLabel);
+
+  if variantName = '' then
+    Exit;
+
+  alreadyAdded := false;
+  for i := 1 to list.ItemCount do
+  begin
+    if list.ItemNames[i] = variantName then
+    begin
+      alreadyAdded := true;
+      Break;
+    end;
+  end;
+  if alreadyAdded then
+    Exit;
+
+  list.ItemCount := list.ItemCount + 1;
+  list.ItemNames[list.ItemCount] := variantName;
+  y := DYN_LIST_TOP + (list.ItemCount - 1) * DYN_ITEM_HEIGHT;
+
+  list.ChkItems[list.ItemCount] := TCheckBox.Create(ConfigForm.Form1);
+  with list.ChkItems[list.ItemCount] do
+  begin
+    Parent := list.ScrollBox; Left := DYN_LIST_LEFT; Top := y; Width := 20; Height := 17;
+    Caption := ''; Checked := true; State := cbChecked;
+  end;
+
+  list.LblItems[list.ItemCount] := TLabel.Create(ConfigForm.Form1);
+  with list.LblItems[list.ItemCount] do
+  begin
+    Parent := list.ScrollBox; Left := DYN_LIST_LEFT + 22; Top := y + 2;
+    Caption := VariantNameToLabel(variantName);
+  end;
+
+  list.BtnRemove[list.ItemCount] := TButton.Create(ConfigForm.Form1);
+  with list.BtnRemove[list.ItemCount] do
+  begin
+    Parent := list.ScrollBox; Left := 280; Top := y; Width := 25; Height := 20;
+    Caption := 'X'; OnClick := OnRemoveClick;
+  end;
+
+  list.LblStatus.Caption := 'Položiek: ' + IntToStr(list.ItemCount);
+end;
+
+procedure DynListInitUI(var list: TDynList; parentTab: TTabSheet;
+                        category: THuntCategory;
+                        OnAddClick: TNotifyEvent;
+                        OnSearchChange: TNotifyEvent);
+begin
+  list.Category := category;
+  list.Tab := parentTab;
+  list.ItemCount := 0;
+
+  list.EdtSearch := TEdit.Create(ConfigForm.Form1);
+  with list.EdtSearch do
+  begin
+    Parent := parentTab; Left := 10; Top := 10; Width := 140; Height := 21;
+    Text := '';
+    OnChange := OnSearchChange;
+  end;
+
+  list.CmbVariants := TComboBox.Create(ConfigForm.Form1);
+  with list.CmbVariants do
+  begin
+    Parent := parentTab; Left := 155; Top := 10; Width := 160; Height := 21;
+    Style := csDropDownList;
+  end;
+
+  list.BtnAdd := TButton.Create(ConfigForm.Form1);
+  with list.BtnAdd do
+  begin
+    Parent := parentTab; Left := 320; Top := 9; Width := 40; Height := 23;
+    Caption := '+'; OnClick := OnAddClick;
+  end;
+
+  list.LblStatus := TLabel.Create(ConfigForm.Form1);
+  with list.LblStatus do
+  begin
+    Parent := parentTab; Left := 10; Top := 40;
+    Caption := 'Položiek: 0';
+  end;
+
+  list.ScrollBox := TScrollBox.Create(ConfigForm.Form1);
+  with list.ScrollBox do
+  begin
+    Parent := parentTab; Left := 5; Top := 60; Width := 375; Height := 390;
+  end;
+
+  DynListBuildMaster(list);
+  DynListFilterCombo(list);
+end;
+
+// =============================================================================
+// BMLIST PROCEDÚRY (záložka Bonusové mapy - pevný zoznam, slot 0-9 per riadok)
+// =============================================================================
+
+procedure BMListBuildMaster(var bml: TBonusMapListUI);
+begin
+  bml.MasterCount := 15;
+  bml.MasterNames[1]  := 'Virgo';
+  bml.MasterNames[2]  := 'Capricornus';
+  bml.MasterNames[3]  := 'Sagittarius';
+  bml.MasterNames[4]  := 'Cancer';
+  bml.MasterNames[5]  := 'Taurus';
+  bml.MasterNames[6]  := 'Aquarius';
+  bml.MasterNames[7]  := 'Libra';
+  bml.MasterNames[8]  := 'Leo';
+  bml.MasterNames[9]  := 'Aries';
+  bml.MasterNames[10] := 'Gemini';
+  bml.MasterNames[11] := 'Pisces';
+  bml.MasterNames[12] := 'Scorpio';
+  bml.MasterNames[13] := 'Pumpkin';
+  bml.MasterNames[14] := 'Snowflake';
+  bml.MasterNames[15] := 'Winter Map';
+end;
+
+procedure BMListFilterCombo(var bml: TBonusMapListUI);
+var
+  i: integer;
+  filter, lowerFilter, lowerName: string;
+begin
+  filter := bml.EdtSearch.Text;
+  lowerFilter := Lowercase(filter);
+
+  bml.CmbNames.Items.Clear;
+
+  for i := 1 to bml.MasterCount do
+  begin
+    lowerName := Lowercase(bml.MasterNames[i]);
+    if (filter = '') or (Pos(lowerFilter, lowerName) > 0) then
+      bml.CmbNames.Items.Add(bml.MasterNames[i]);
+  end;
+
+  if bml.CmbNames.Items.Count > 0 then
+    bml.CmbNames.ItemIndex := 0;
+end;
+
+procedure BMListRepositionItems(var bml: TBonusMapListUI; startFrom: integer);
+var i, y: integer;
+begin
+  for i := startFrom to bml.ItemCount do
+  begin
+    y := DYN_LIST_TOP + (i - 1) * DYN_ITEM_HEIGHT;
+    bml.ChkItems[i].Top := y;
+    bml.ChkItems[i].Left := DYN_LIST_LEFT;
+    bml.LblItems[i].Top := y + 2;
+    bml.LblItems[i].Left := DYN_LIST_LEFT + 22;
+    bml.CmbSlot[i].Top := y;
+    bml.CmbSlot[i].Left := 220;
+    bml.BtnRemove[i].Top := y;
+    bml.BtnRemove[i].Left := 290;
+  end;
+end;
+
+procedure BMListRemoveAtIndex(var bml: TBonusMapListUI; idx: integer);
+var i: integer;
+begin
+  if (idx < 1) or (idx > bml.ItemCount) then
+    Exit;
+
+  bml.ChkItems[idx].Visible := false;
+  bml.LblItems[idx].Visible := false;
+  bml.CmbSlot[idx].Visible := false;
+  bml.BtnRemove[idx].Visible := false;
+
+  for i := idx to bml.ItemCount - 1 do
+  begin
+    bml.ChkItems[i] := bml.ChkItems[i + 1];
+    bml.LblItems[i] := bml.LblItems[i + 1];
+    bml.CmbSlot[i] := bml.CmbSlot[i + 1];
+    bml.BtnRemove[i] := bml.BtnRemove[i + 1];
+    bml.ItemNames[i] := bml.ItemNames[i + 1];
+  end;
+
+  bml.ItemCount := bml.ItemCount - 1;
+  BMListRepositionItems(bml, idx);
+  bml.LblStatus.Caption := 'Položiek: ' + IntToStr(bml.ItemCount);
+end;
+
+procedure BMListRemoveClick(var bml: TBonusMapListUI; Sender: TObject);
+var i: integer;
+begin
+  for i := 1 to bml.ItemCount do
+  begin
+    if Sender = bml.BtnRemove[i] then
+    begin
+      BMListRemoveAtIndex(bml, i);
+      Exit;
+    end;
+  end;
+end;
+
+procedure BMListAddItem(var bml: TBonusMapListUI; OnRemoveClick: TNotifyEvent);
+var
+  selectedName: string;
+  y, i: integer;
+  alreadyAdded: boolean;
+begin
+  if bml.CmbNames.ItemIndex < 0 then
+    Exit;
+  if bml.ItemCount >= MAX_QUICKBELT_ENTRIES then
+    Exit;
+
+  selectedName := bml.CmbNames.Items[bml.CmbNames.ItemIndex];
+
+  alreadyAdded := false;
+  for i := 1 to bml.ItemCount do
+  begin
+    if bml.ItemNames[i] = selectedName then
+    begin
+      alreadyAdded := true;
+      Break;
+    end;
+  end;
+  if alreadyAdded then
+    Exit;
+
+  bml.ItemCount := bml.ItemCount + 1;
+  bml.ItemNames[bml.ItemCount] := selectedName;
+  y := DYN_LIST_TOP + (bml.ItemCount - 1) * DYN_ITEM_HEIGHT;
+
+  bml.ChkItems[bml.ItemCount] := TCheckBox.Create(ConfigForm.Form1);
+  with bml.ChkItems[bml.ItemCount] do
+  begin
+    Parent := bml.ScrollBox; Left := DYN_LIST_LEFT; Top := y; Width := 20; Height := 17;
+    Caption := ''; Checked := true; State := cbChecked;
+  end;
+
+  bml.LblItems[bml.ItemCount] := TLabel.Create(ConfigForm.Form1);
+  with bml.LblItems[bml.ItemCount] do
+  begin
+    Parent := bml.ScrollBox; Left := DYN_LIST_LEFT + 22; Top := y + 2;
+    Caption := selectedName;
+  end;
+
+  bml.CmbSlot[bml.ItemCount] := TComboBox.Create(ConfigForm.Form1);
+  with bml.CmbSlot[bml.ItemCount] do
+  begin
+    Parent := bml.ScrollBox; Left := 220; Top := y; Width := 60; Height := 21;
+    Style := csDropDownList;
+    Items.Add('0'); Items.Add('1'); Items.Add('2'); Items.Add('3'); Items.Add('4');
+    Items.Add('5'); Items.Add('6'); Items.Add('7'); Items.Add('8'); Items.Add('9');
+    ItemIndex := 0;
+  end;
+
+  bml.BtnRemove[bml.ItemCount] := TButton.Create(ConfigForm.Form1);
+  with bml.BtnRemove[bml.ItemCount] do
+  begin
+    Parent := bml.ScrollBox; Left := 290; Top := y; Width := 25; Height := 20;
+    Caption := 'X'; OnClick := OnRemoveClick;
+  end;
+
+  bml.LblStatus.Caption := 'Položiek: ' + IntToStr(bml.ItemCount);
+end;
+
+procedure BMListInitUI(var bml: TBonusMapListUI; parentTab: TTabSheet;
+                       OnAddClick: TNotifyEvent;
+                       OnSearchChange: TNotifyEvent);
+begin
+  bml.Tab := parentTab;
+  bml.ItemCount := 0;
+
+  bml.EdtSearch := TEdit.Create(ConfigForm.Form1);
+  with bml.EdtSearch do
+  begin
+    Parent := parentTab; Left := 10; Top := 40; Width := 140; Height := 21;
+    Text := '';
+    OnChange := OnSearchChange;
+  end;
+
+  bml.CmbNames := TComboBox.Create(ConfigForm.Form1);
+  with bml.CmbNames do
+  begin
+    Parent := parentTab; Left := 155; Top := 40; Width := 160; Height := 21;
+    Style := csDropDownList;
+  end;
+
+  bml.BtnAdd := TButton.Create(ConfigForm.Form1);
+  with bml.BtnAdd do
+  begin
+    Parent := parentTab; Left := 320; Top := 39; Width := 40; Height := 23;
+    Caption := '+'; OnClick := OnAddClick;
+  end;
+
+  bml.LblStatus := TLabel.Create(ConfigForm.Form1);
+  with bml.LblStatus do
+  begin
+    Parent := parentTab; Left := 10; Top := 70;
+    Caption := 'Položiek: 0';
+  end;
+
+  bml.ScrollBox := TScrollBox.Create(ConfigForm.Form1);
+  with bml.ScrollBox do
+  begin
+    Parent := parentTab; Left := 5; Top := 90; Width := 375; Height := 360;
+  end;
+
+  BMListBuildMaster(bml);
+  BMListFilterCombo(bml);
+end;
+
+// =============================================================================
+// PER-ZÁLOŽKOVÉ CLICK HANDLERY (tenké wrappery)
+// =============================================================================
+
+procedure NPCSearchChange(Sender: TObject);
+begin
+  DynListFilterCombo(ConfigForm.NPCList);
+end;
+
+procedure NPCRemoveClick(Sender: TObject);
+begin
+  DynListRemoveClick(ConfigForm.NPCList, Sender);
+end;
+
+procedure NPCAddClick(Sender: TObject);
+begin
+  DynListAddItem(ConfigForm.NPCList, @NPCRemoveClick);
+end;
+
+procedure MonstersSearchChange(Sender: TObject);
+begin
+  DynListFilterCombo(ConfigForm.MonstersList);
+end;
+
+procedure MonstersRemoveClick(Sender: TObject);
+begin
+  DynListRemoveClick(ConfigForm.MonstersList, Sender);
+end;
+
+procedure MonstersAddClick(Sender: TObject);
+begin
+  DynListAddItem(ConfigForm.MonstersList, @MonstersRemoveClick);
+end;
+
+procedure LootSearchChange(Sender: TObject);
+begin
+  DynListFilterCombo(ConfigForm.LootList);
+end;
+
+procedure LootRemoveClick(Sender: TObject);
+begin
+  DynListRemoveClick(ConfigForm.LootList, Sender);
+end;
+
+procedure LootAddClick(Sender: TObject);
+begin
+  DynListAddItem(ConfigForm.LootList, @LootRemoveClick);
+end;
+
+procedure BMListSearchChange(Sender: TObject);
+begin
+  BMListFilterCombo(ConfigForm.BMList);
+end;
+
+procedure BMListItemRemoveClick(Sender: TObject);
+begin
+  BMListRemoveClick(ConfigForm.BMList, Sender);
+end;
+
+procedure BMListItemAddClick(Sender: TObject);
+begin
+  BMListAddItem(ConfigForm.BMList, @BMListItemRemoveClick);
+end;
+
+// =============================================================================
+// STRATÉGIA HANDLERY (priorita kategórií + repair trackbary)
+// =============================================================================
+
+procedure RefreshCatPriorityListBox(keepIndex: integer);
+var i: integer;
+begin
+  ConfigForm.lbCatPriority.Items.Clear;
+  for i := 1 to 3 do
+    ConfigForm.lbCatPriority.Items.Add(IntToStr(i) + '. ' + HuntCategoryToStr(ConfigForm.CatPriorityOrder[i]));
+  ConfigForm.lbCatPriority.ItemIndex := keepIndex;
+end;
+
+procedure CatPriorityUpClick(Sender: TObject);
+var idx: integer; tmp: THuntCategory;
+begin
+  idx := ConfigForm.lbCatPriority.ItemIndex;
+  if idx <= 0 then
+    Exit;
+
+  tmp := ConfigForm.CatPriorityOrder[idx + 1];
+  ConfigForm.CatPriorityOrder[idx + 1] := ConfigForm.CatPriorityOrder[idx];
+  ConfigForm.CatPriorityOrder[idx] := tmp;
+
+  RefreshCatPriorityListBox(idx - 1);
+end;
+
+procedure CatPriorityDownClick(Sender: TObject);
+var idx: integer; tmp: THuntCategory;
+begin
+  idx := ConfigForm.lbCatPriority.ItemIndex;
+  if (idx < 0) or (idx >= 2) then
+    Exit;
+
+  tmp := ConfigForm.CatPriorityOrder[idx + 2];
+  ConfigForm.CatPriorityOrder[idx + 2] := ConfigForm.CatPriorityOrder[idx + 1];
+  ConfigForm.CatPriorityOrder[idx + 1] := tmp;
+
+  RefreshCatPriorityListBox(idx + 1);
+end;
+
+procedure TryBelowChange(Sender: TObject);
+begin
+  ConfigForm.lblTryBelowVal.Caption := IntToStr(ConfigForm.tbTryBelowPercent.Position) + '%';
+end;
+
+procedure ForceAtChange(Sender: TObject);
+begin
+  ConfigForm.lblForceAtVal.Caption := IntToStr(ConfigForm.tbForceAtPercent.Position) + '%';
+end;
+
+procedure ReviveDelayChange(Sender: TObject);
+begin
+  ConfigForm.lblReviveDelayVal.Caption := IntToStr(ConfigForm.tbReviveDelay.Position) + 's';
+end;
+
+// =============================================================================
+// CONFIGFORM_INIT
+// =============================================================================
+
+procedure ConfigForm_Init;
+begin
+  with ConfigForm do
+  begin
+    Form1 := CreateForm;
+    PageControl1 := TPageControl.Create(Form1);
+    TabGeneral := TTabSheet.Create(Form1);
+    TabNPC := TTabSheet.Create(Form1);
+    TabMonsters := TTabSheet.Create(Form1);
+    TabLoot := TTabSheet.Create(Form1);
+    TabBM := TTabSheet.Create(Form1);
+    Button1 := TButton.Create(Form1);
+
+    lblHours := TLabel.Create(Form1);
+    edtHours := TEdit.Create(Form1);
+    lblMapTheme := TLabel.Create(Form1);
+    cmbMapTheme := TComboBox.Create(Form1);
+    chkAvoidIslands := TCheckBox.Create(Form1);
+
+    gbRepair := TGroupBox.Create(Form1);
+    chkRepairWhileWorking := TCheckBox.Create(Form1);
+    lblTryBelow := TLabel.Create(Form1);
+    tbTryBelowPercent := TTrackBar.Create(Form1);
+    lblTryBelowVal := TLabel.Create(Form1);
+    lblForceAt := TLabel.Create(Form1);
+    tbForceAtPercent := TTrackBar.Create(Form1);
+    lblForceAtVal := TLabel.Create(Form1);
+    chkFullBeforeAttack := TCheckBox.Create(Form1);
+    chkUseEmergencyRevive := TCheckBox.Create(Form1);
+    lblReviveDelay := TLabel.Create(Form1);
+    tbReviveDelay := TTrackBar.Create(Form1);
+    lblReviveDelayVal := TLabel.Create(Form1);
+
+    gbStrategy := TGroupBox.Create(Form1);
+    rbNavNPC := TRadioButton.Create(Form1);
+    rbNavChest := TRadioButton.Create(Form1);
+    rbNavTravel := TRadioButton.Create(Form1);
+    gbCatPriority := TGroupBox.Create(Form1);
+    lbCatPriority := TListBox.Create(Form1);
+    btnCatUp := TButton.Create(Form1);
+    btnCatDown := TButton.Create(Form1);  
+    lblMinDist := TLabel.Create(Form1);
+    edtMinDist := TEdit.Create(Form1);
+    lblMaxDist := TLabel.Create(Form1);
+    edtMaxDist := TEdit.Create(Form1);
+
+    with Form1 do
+    begin
+      Left := 350;
+      Top := 50;
+      Caption := 'SCAR NOVA - Nastavenia';
+      ClientHeight := 650;
+      ClientWidth := 420;
+      Color := clWindow;
+      Font.Charset := DEFAULT_CHARSET;
+      Font.Color := clWindowText;
+      Font.Height := -11;
+      Font.Name := 'Tahoma';
+      Font.Style := [];
+      OldCreateOrder := False;
+      PixelsPerInch := 96;
+    end;
+
+    with PageControl1 do
+    begin
+      Parent := Form1; Left := 10; Top := 10; Width := 400; Height := 570;
+      ActivePage := TabGeneral; TabOrder := 0;
+    end;
+
+    with TabGeneral do begin PageControl := PageControl1; Caption := 'Hlavne'; end;
+    with TabNPC do begin PageControl := PageControl1; Caption := 'NPC'; end;
+    with TabMonsters do begin PageControl := PageControl1; Caption := 'Monsters'; end;
+    with TabLoot do begin PageControl := PageControl1; Caption := 'Loot'; end;
+    with TabBM do begin PageControl := PageControl1; Caption := 'BM'; end;
+
+    // ===================== TAB: HLAVNE - zaklad =====================
+
+    with lblHours do begin Parent := TabGeneral; Left := 20; Top := 20; Caption := 'Hodiny behu:'; end;
+    with edtHours do
+    begin
+      Parent := TabGeneral; Left := 150; Top := 17; Width := 60; Height := 21;
+      Text := '8'; TabOrder := 0;
+    end;
+
+    with lblMapTheme do begin Parent := TabGeneral; Left := 20; Top := 55; Caption := 'Mapova tema:'; end;
+    with cmbMapTheme do
+    begin
+      Parent := TabGeneral; Left := 150; Top := 52; Width := 150; Height := 21;
+      Style := csDropDownList;
+      Items.Add('0 - Auto detekcia'); Items.Add('1 - Modre more');
+      Items.Add('2 - Zelene more'); Items.Add('3 - Hnede more'); Items.Add('4 - Atlantis');
+      ItemIndex := 0; TabOrder := 1;
+    end;
+
+    with chkAvoidIslands do
+    begin
+      Parent := TabGeneral; Left := 20; Top := 85; Width := 300; Height := 17;
+      Caption := 'Vyhybat sa cechovnym ostrovom';
+      Checked := False; State := cbUnchecked; TabOrder := 2;
+    end;
+
+    // ===================== TAB: HLAVNE - oprava =====================
+
+    with gbRepair do
+    begin
+      Parent := TabGeneral; Left := 20; Top := 115; Width := 360; Height := 220;
+      Caption := 'Oprava';
+    end;
+
+    with chkRepairWhileWorking do
+    begin
+      Parent := gbRepair; Left := 15; Top := 20; Width := 320; Height := 17;
+      Caption := 'Opravovat kedykolvek je to mozne (aj pocas jazdy)';
+      Checked := True; State := cbChecked; TabOrder := 3;
+    end;
+
+    with lblTryBelow do begin Parent := gbRepair; Left := 15; Top := 50; Caption := 'Skus opravit pod (ak vyssie vypnute):'; end;
+    with tbTryBelowPercent do
+    begin
+      Parent := gbRepair; Left := 15; Top := 68; Width := 250; Height := 25;
+      Min := 0; Max := 100; Position := 80; TickStyle := tsNone;
+      OnChange := @TryBelowChange; TabOrder := 4;
+    end;
+    with lblTryBelowVal do begin Parent := gbRepair; Left := 275; Top := 73; Caption := '80%'; end;
+
+    with lblForceAt do begin Parent := gbRepair; Left := 15; Top := 100; Caption := 'Vynut opravu pri (zastav vsetko):'; end;
+    with tbForceAtPercent do
+    begin
+      Parent := gbRepair; Left := 15; Top := 118; Width := 250; Height := 25;
+      Min := 0; Max := 100; Position := 20; TickStyle := tsNone;
+      OnChange := @ForceAtChange; TabOrder := 5;
+    end;
+    with lblForceAtVal do begin Parent := gbRepair; Left := 275; Top := 123; Caption := '20%'; end;
+
+    with chkFullBeforeAttack do
+    begin
+      Parent := gbRepair; Left := 15; Top := 150; Width := 320; Height := 17;
+      Caption := 'Oprav na 100% pred zacatim utoku';
+      Checked := True; State := cbChecked; TabOrder := 6;
+    end;
+
+    with chkUseEmergencyRevive do
+    begin
+      Parent := gbRepair; Left := 15; Top := 172; Width := 320; Height := 17;
+      Caption := 'Emergency Repairs (50%) pri potopeni';
+      Checked := True; State := cbChecked; TabOrder := 7;
+    end;
+
+    with lblReviveDelay do begin Parent := gbRepair; Left := 15; Top := 195; Caption := 'Auto revive po:'; end;
+    with tbReviveDelay do
+    begin
+      Parent := gbRepair; Left := 130; Top := 190; Width := 150; Height := 25;
+      Min := 0; Max := 30; Position := 3; TickStyle := tsNone;
+      OnChange := @ReviveDelayChange; TabOrder := 8;
+    end;
+    with lblReviveDelayVal do begin Parent := gbRepair; Left := 290; Top := 195; Caption := '3s'; end;
+
+    // ===================== TAB: HLAVNE - stratégia =====================
+
+    with gbStrategy do
+    begin
+      Parent := TabGeneral; Left := 20; Top := 345; Width := 360; Height := 190;
+      Caption := 'Strategia';
+    end;
+
+    with rbNavNPC do
+    begin
+      Parent := gbStrategy; Left := 15; Top := 20; Width := 200; Height := 17;
+      Caption := 'Aktivny lov NPC'; Checked := True;
+    end;
+
+    with rbNavChest do
+    begin
+      Parent := gbStrategy; Left := 15; Top := 40; Width := 200; Height := 17;
+      Caption := 'Aktivny zber truhliciek'; Checked := False;
+    end;
+
+    with rbNavTravel do
+    begin
+      Parent := gbStrategy; Left := 15; Top := 60; Width := 200; Height := 17;
+      Caption := 'Cestovanie (corner-run)'; Checked := False;
+    end;
+
+    with gbCatPriority do
+    begin
+      Parent := gbStrategy; Left := 10; Top := 85; Width := 340; Height := 95;
+      Caption := 'Priorita cielov (co urobit prve)';
+    end;
+
+    CatPriorityOrder[1] := hcNPC;
+    CatPriorityOrder[2] := hcMonsters;
+    CatPriorityOrder[3] := hcLoot;
+
+    with lbCatPriority do
+    begin
+      Parent := gbCatPriority; Left := 10; Top := 18; Width := 200; Height := 65;
+      TabOrder := 9;
+    end;
+    RefreshCatPriorityListBox(0);
+
+    with btnCatUp do
+    begin
+      Parent := gbCatPriority; Left := 220; Top := 18; Width := 50; Height := 25;
+      Caption := '^ Hore'; OnClick := @CatPriorityUpClick; TabOrder := 10;
+    end;
+    with btnCatDown do
+    begin
+      Parent := gbCatPriority; Left := 220; Top := 48; Width := 50; Height := 25;
+      Caption := '¡ Dole'; OnClick := @CatPriorityDownClick; TabOrder := 11;
+    end;
+
+    // ===================== TAB: NPC / MONSTERS / LOOT =====================
+
+    DynListInitUI(NPCList, TabNPC, hcNPC, @NPCAddClick, @NPCSearchChange);
+    DynListInitUI(MonstersList, TabMonsters, hcMonsters, @MonstersAddClick, @MonstersSearchChange);
+    DynListInitUI(LootList, TabLoot, hcLoot, @LootAddClick, @LootSearchChange);
+
+    // ===================== TAB: BM =====================
+
+    with lblMinDist do
+    begin
+      Parent := TabBM; Left := 10; Top := 10; Caption := 'Min. odstup (MM px):';
+    end;
+    with edtMinDist do
+    begin
+      Parent := TabBM; Left := 150; Top := 7; Width := 40; Height := 21;
+      Text := '5'; TabOrder := 12;
+    end;
+
+    with lblMaxDist do
+    begin
+      Parent := TabBM; Left := 200; Top := 10; Caption := 'Max. dostrel (MM px):';
+    end;
+    with edtMaxDist do
+    begin
+      Parent := TabBM; Left := 340; Top := 7; Width := 40; Height := 21;
+      Text := '7'; TabOrder := 13;
+    end;
+
+    BMListInitUI(BMList, TabBM, @BMListItemAddClick, @BMListSearchChange);
+
+    // ===================== TLACIDLO =====================
+
+    with Button1 do
+    begin
+      Parent := Form1; Left := 145; Top := 590; Width := 131; Height := 29;
+      Caption := 'START'; ModalResult := mrOk; TabOrder := 1;
+    end;
+  end;
+end;
+
+procedure ConfigForm_SafeInit;
+var v: TVariantArray;
+begin
+  SetLength(v, 0);
+  ThreadSafeCall('ConfigForm_Init', v);
+end;
+
+function ConfigForm_ShowModal: Boolean;
+begin
+  Result := ConfigForm.Form1.ShowModal = mrOk;
+end;
+
+function ConfigForm_SafeShowModal: Boolean;
+var v: TVariantArray;
+begin
+  SetLength(v, 0);
+  Result := ThreadSafeCall('ConfigForm_ShowModal', v);
+end;
+
+// =============================================================================
+// SHOWCONFIGFORM
+// =============================================================================
+
+function ShowConfigForm: boolean;
+var
+  hours: integer;
+  atLeastOneTarget: boolean;
+  tryBelowVal, forceAtVal: integer;
+  repairInvalid: boolean;
+  i: integer;
+begin
+  Result := false;
+  ConfigForm_SafeInit;
+  ApplySettingsToForm;
+
+  repeat
+    if not ConfigForm_SafeShowModal then
+    begin
+      LogError('ShowConfigForm: formular bol zruseny.');
+      Exit;
+    end;
+
+    hours := StrToIntDef(ConfigForm.edtHours.Text, 0);
+
+    atLeastOneTarget := (ConfigForm.NPCList.ItemCount > 0) or
+                        (ConfigForm.MonstersList.ItemCount > 0) or
+                        (ConfigForm.LootList.ItemCount > 0);
+
+    tryBelowVal := ConfigForm.tbTryBelowPercent.Position;
+    forceAtVal := ConfigForm.tbForceAtPercent.Position;
+    repairInvalid := forceAtVal >= tryBelowVal;
+
+    if not atLeastOneTarget then
+      ShowMessage('Pridaj aspon jeden ciel do NPC, Monsters alebo Loot!');
+
+    if atLeastOneTarget and repairInvalid then
+      ShowMessage('Prah "Vynut opravu pri" musi byt nizsi ako "Skus opravit pod"!');
+
+    if hours <= 0 then
+    begin
+      ShowMessage('Hodiny behu musia byt cislo vacsie ako 0!');
+      atLeastOneTarget := false;
+    end;
+
+  until atLeastOneTarget and (hours > 0) and (not repairInvalid);
+
+  // Základné
+  Config.HoursToRun := hours;
+  Config.MapTheme := ConfigForm.cmbMapTheme.ItemIndex;
+  Config.AvoidIslands := ConfigForm.chkAvoidIslands.Checked;
+
+  // Repair
+  Config.Repair.WhileWorking := ConfigForm.chkRepairWhileWorking.Checked;
+  Config.Repair.TryBelowPercent := ConfigForm.tbTryBelowPercent.Position;
+  Config.Repair.ForceAtPercent := ConfigForm.tbForceAtPercent.Position;
+  Config.Repair.FullBeforeAttack := ConfigForm.chkFullBeforeAttack.Checked;
+  Config.Repair.UseEmergencyRevive := ConfigForm.chkUseEmergencyRevive.Checked;
+  Config.Repair.AutoReviveDelaySec := ConfigForm.tbReviveDelay.Position;
+
+  // Navigácia
+  if ConfigForm.rbNavNPC.Checked then
+    Config.NavMode := pnNPCHunt
+  else if ConfigForm.rbNavChest.Checked then
+    Config.NavMode := pnChestHunt
+  else
+    Config.NavMode := pnTravel;
+
+  // Priorita kategórií
+  Config.HuntPriority[1] := ConfigForm.CatPriorityOrder[1];
+  Config.HuntPriority[2] := ConfigForm.CatPriorityOrder[2];
+  Config.HuntPriority[3] := ConfigForm.CatPriorityOrder[3];  
+  
+  // Bonusové mapy
+  Config.BM.MinDistPixels := StrToIntDef(ConfigForm.edtMinDist.Text, 5);
+  Config.BM.MaxDistPixels := StrToIntDef(ConfigForm.edtMaxDist.Text, 7);
+
+  Config.BM.EntryCount := 0;
+  for i := 1 to ConfigForm.BMList.ItemCount do
+  begin
+    Config.BM.EntryCount := Config.BM.EntryCount + 1;
+    Config.BM.Entries[Config.BM.EntryCount].Name := ConfigForm.BMList.ItemNames[i];
+    Config.BM.Entries[Config.BM.EntryCount].Enabled := ConfigForm.BMList.ChkItems[i].Checked;
+    Config.BM.Entries[Config.BM.EntryCount].SlotKey := VK_KEY_0 + ConfigForm.BMList.CmbSlot[i].ItemIndex;
+  end;    
+  
+  // Zapni/vypni varianty pod¾a dynamických zoznamov — všetko vypni,
+  // potom zapni len to, èo je v zoznamoch (a zaškrtnuté)
+  for i := 1 to TargetBitmapCount do
+    TargetBitmaps[i].Enabled := false;
+
+  for i := 1 to ConfigForm.NPCList.ItemCount do
+    if ConfigForm.NPCList.ChkItems[i].Checked then
+      SetTargetEnabled(ConfigForm.NPCList.ItemNames[i], true);
+
+  for i := 1 to ConfigForm.MonstersList.ItemCount do
+    if ConfigForm.MonstersList.ChkItems[i].Checked then
+      SetTargetEnabled(ConfigForm.MonstersList.ItemNames[i], true);
+
+  for i := 1 to ConfigForm.LootList.ItemCount do
+    if ConfigForm.LootList.ChkItems[i].Checked then
+      SetTargetEnabled(ConfigForm.LootList.ItemNames[i], true);
+
+  // Priorita variantov pod¾a poradia v zoznamoch
+  for i := 1 to ConfigForm.NPCList.ItemCount do
+    SetTargetPriority(ConfigForm.NPCList.ItemNames[i], MAX_DYN_ITEMS - i + 1);
+
+  for i := 1 to ConfigForm.MonstersList.ItemCount do
+    SetTargetPriority(ConfigForm.MonstersList.ItemNames[i], MAX_DYN_ITEMS - i + 1);
+
+  for i := 1 to ConfigForm.LootList.ItemCount do
+    SetTargetPriority(ConfigForm.LootList.ItemNames[i], MAX_DYN_ITEMS - i + 1);
+    
+  BuildTargetSearchOrder;
+
+  FreeForm(ConfigForm.Form1);
+
+  SaveSettingsFromConfig;
+
+  Result := true;
+end;

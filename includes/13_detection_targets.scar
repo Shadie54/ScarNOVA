@@ -1,0 +1,197 @@
+// =============================================================================
+// 13_DETECTION_TARGETS.SCAR
+// Detekcia cie¾ov (vraky, NPC) na hlavnej mape.
+// Závislosti: 00-05, 11_detection_map (Position.SeaMap, Position.MapTheme)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Zaregistruje VariantName ako "mobilný" (cie¾ sa hýbe aj poèas súboja).
+// -----------------------------------------------------------------------------
+
+procedure RegisterMobileVariant(variantName: string);
+begin
+  if MobileVariantCount >= MAX_MOBILE_VARIANTS then
+  begin
+    LogError('Prekroèený MAX_MOBILE_VARIANTS limit!');
+    Exit;
+  end;
+  Inc(MobileVariantCount);
+  MobileVariantNames[MobileVariantCount] := variantName;
+  MobileVariantEnabled[MobileVariantCount] := true;   // defaultne zapnuté
+end;
+
+function IsMobileVariant(variantName: string): boolean;
+var i: integer;
+begin
+  Result := false;
+  for i := 1 to MobileVariantCount do
+  begin
+    if MobileVariantNames[i] = variantName then
+    begin
+      Result := MobileVariantEnabled[i];
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Zapne/vypne mobilné sledovanie pre už zaregistrovaný variant, bez potreby
+// ho odstraòova zo zoznamu.
+// -----------------------------------------------------------------------------
+
+procedure SetMobileVariantEnabled(variantName: string; enabled: boolean);
+var i: integer;
+begin
+  for i := 1 to MobileVariantCount do
+  begin
+    if MobileVariantNames[i] = variantName then
+    begin
+      MobileVariantEnabled[i] := enabled;
+      Exit;
+    end;
+  end;
+  LogWarn('SetMobileVariantEnabled: variant "' + variantName + '" nebol zaregistrovaný cez RegisterMobileVariant.');
+end;
+
+// -----------------------------------------------------------------------------
+// Priradí konkrétnu klávesu rýchleho slotu munície (VK kód) k VariantName.
+// Volaj z ConfigureAmmoVariants v hlavnom súbore.
+// -----------------------------------------------------------------------------
+
+procedure RegisterAmmoForVariant(variantName: string; vkKey: integer);
+begin
+  if AmmoVariantCount >= MAX_AMMO_VARIANTS then
+  begin
+    LogError('Prekroèený MAX_AMMO_VARIANTS limit!');
+    Exit;
+  end;
+  Inc(AmmoVariantCount);
+  AmmoVariantNames[AmmoVariantCount] := variantName;
+  AmmoVariantKeys[AmmoVariantCount] := vkKey;
+end;
+
+// -----------------------------------------------------------------------------
+// Vráti priradenú klávesu munície pre daný VariantName, alebo 0, ak nemá
+// žiadnu (netreba meni muníciu).
+// -----------------------------------------------------------------------------
+
+function GetAmmoKeyForVariant(variantName: string): integer;
+var i: integer;
+begin
+  Result := 0;
+  for i := 1 to AmmoVariantCount do
+  begin
+    if AmmoVariantNames[i] = variantName then
+    begin
+      Result := AmmoVariantKeys[i];
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Nastaví Priority všetkým bitmapám patriacim danému menovanému variantu.
+// Vyššie èíslo = vyššia priorita (skúša sa skôr pri h¾adaní cie¾a).
+// -----------------------------------------------------------------------------
+
+procedure SetTargetPriority(variantName: string; priority: integer);
+var i: integer;
+begin
+  for i := 1 to TargetBitmapCount do
+  begin
+    if TargetBitmaps[i].VariantName = variantName then
+      TargetBitmaps[i].Priority := priority;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Prepoèíta TargetSearchOrder - poradie indexov do TargetBitmaps zoradené
+// zostupne pod¾a Priority (stabilné triedenie - varianty s rovnakou
+// (napr. default 0) prioritou si zachovajú pôvodné poradie medzi sebou).
+// Volaj raz po LoadBitmaps + nastavení všetkých priorít (hlavný .scar).
+// FindTarget potom iteruje cez toto pole namiesto 1..TargetBitmapCount priamo
+// - rovnaký early-exit mechanizmus, žiadna extra réžia navyše.
+// -----------------------------------------------------------------------------
+
+procedure BuildTargetSearchOrder;
+var i, j, keyIdx: integer;
+begin
+  for i := 1 to TargetBitmapCount do
+    TargetSearchOrder[i] := i;
+
+  for i := 2 to TargetBitmapCount do
+  begin
+    keyIdx := TargetSearchOrder[i];
+    j := i - 1;
+    while (j >= 1) and (TargetBitmaps[TargetSearchOrder[j]].Priority < TargetBitmaps[keyIdx].Priority) do
+    begin
+      TargetSearchOrder[j + 1] := TargetSearchOrder[j];
+      j := j - 1;
+    end;
+    TargetSearchOrder[j + 1] := keyIdx;
+  end;
+
+  LogInfo('BuildTargetSearchOrder: poradie h¾adania prepoèítané (' + IntToStr(TargetBitmapCount) + ' záznamov).');
+end;
+
+// -----------------------------------------------------------------------------
+// Nájde cie¾ daného typu, patriaci aktuálnej mapovej téme (alebo univerzálny,
+// MapTheme = 0). Vracia súradnice KLIKU (už s aplikovaným offsetom) a
+// príznak, èi ide o zaregistrovaný mobilný (pohyblivý) variant.
+// -----------------------------------------------------------------------------
+
+function FindTarget(targetType: TTargetType; var clickX, clickY: integer;
+                    var isMobile: boolean; var ammoKey: integer): boolean;
+var
+  idx, i, foundX, foundY: integer;
+begin
+  Result := false;
+  isMobile := false;
+  ammoKey := 0;
+
+  for idx := 1 to TargetBitmapCount do
+  begin
+    i := TargetSearchOrder[idx];
+    if (TargetBitmaps[i].TargetType = targetType) and
+       ((TargetBitmaps[i].MapTheme = 0) or (TargetBitmaps[i].MapTheme = Position.MapTheme)) and
+       (TargetBitmaps[i].Enabled) then
+    begin
+      if FindBitmapTol(foundX, foundY, TargetBitmaps[i].Bitmap,
+                       Position.SeaMap.x1, Position.SeaMap.y1,
+                       Position.SeaMap.x2, Position.SeaMap.y2,
+                       TargetBitmaps[i].Tolerance) then
+      begin
+        clickX := foundX + TargetBitmaps[i].OffsetX;
+        clickY := foundY + TargetBitmaps[i].OffsetY;
+
+        if clickX < Position.SeaMap.x1 then clickX := Position.SeaMap.x1;
+        if clickX > Position.SeaMap.x2 then clickX := Position.SeaMap.x2;
+        if clickY < Position.SeaMap.y1 then clickY := Position.SeaMap.y1;
+        if clickY > Position.SeaMap.y2 then clickY := Position.SeaMap.y2;
+
+        isMobile := IsMobileVariant(TargetBitmaps[i].VariantName);
+        ammoKey := GetAmmoKeyForVariant(TargetBitmaps[i].VariantName);
+
+        LogInfo('Target nájdený (variant ' + IntToStr(i) + ', ' + TargetBitmaps[i].VariantName +
+                '): label=[' + IntToStr(foundX) + ',' + IntToStr(foundY) + '], klik=[' +
+                IntToStr(clickX) + ',' + IntToStr(clickY) + ']');
+        Result := true;
+        Exit;
+      end;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Zapne/vypne všetky bitmapy patriace danému menovanému variantu.
+// -----------------------------------------------------------------------------
+
+procedure SetTargetEnabled(variantName: string; enabled: boolean);
+var i: integer;
+begin
+  for i := 1 to TargetBitmapCount do
+  begin
+    if TargetBitmaps[i].VariantName = variantName then
+      TargetBitmaps[i].Enabled := enabled;
+  end;
+end;

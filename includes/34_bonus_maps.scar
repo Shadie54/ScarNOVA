@@ -1,0 +1,333 @@
+// =============================================================================
+// 34_BONUS_MAPS.SCAR
+// ZverokruhovÈ bonusovÈ mapy (Virgo, Capricornus, Sagittarius...) - vlny NPC,
+// ktorÈ pl·vaj˙ samÈ k hr·Ëovi. Boj = udrûiavanie vzdialenosti (v hr·Ëovom
+// dostrele, mimo dostrelu NPC), port logiky z nemeckÈho referenËnÈho bota
+// (distance/getquarter/moveup-down-left-right), s modernejöou detekciou
+// stavu streæby (IsAttackButtonVisible namiesto hæadania "atttacking" bitmapy).
+//
+// Vstup: Quickbelt slot kl·vesa (0-9) -> countdown -> teleport na BM arÈnu.
+// Detekcia "som na BM": zdieæan· bitmapa s El Doradom (Bmp_ChestMapLeaveButton).
+//
+// Meranie vzdialenosti NPC: na MINIMAPE (nie seamape), v jednotk·ch pixelov
+// minimapy (90x90px). MinDistPixels/MaxDistPixels s˙ empiricky nastaviteænÈ
+// v Config.BM (rovnak˝ princÌp ako nemeck˝ MinDist/MaxDist podæa typu kanÛnov).
+//
+// Ustup: WASD (posun v˝rezu) + klik na bod v smere ˙stupu na seamape (analog
+// moveup/movedown/moveleft/moveright), podæa kvadrantu polohy lode na
+// minimape (analog getquarter/middlequarter).
+//
+// Z·vislosti: 00-05, 10-14, 20-22, 30-31
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Je hr·Ë moment·lne na bonusovej mape? Zdieæan· detekcia s El Doradom -
+// rovnak˝ "opustiù mapu" panel sa zobrazuje na vöetk˝ch typoch BM/raid m·p.
+// -----------------------------------------------------------------------------
+
+function IsOnBonusMap: boolean;
+var x, y: integer;
+begin
+  Result := FindBitmapTol(x, y, Bmp_ChestMapLeaveButton, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
+end;
+
+// -----------------------------------------------------------------------------
+// Sk˙si vst˙più do bonusovej mapy cez Quickbelt sloty, v poradÌ ako s˙
+// nakonfigurovanÈ. Cakanie na koniec countdownu je viazane na realny signal
+// (IsCountdownVisible - zdielana s El Doradom), nie pevny Wait. Ak countdown
+// zmizne podozrivo skoro (< BONUSMAP_COUNTDOWN_MIN_MS), povazuje sa to za
+// predcasne prerusenie a skusi sa dalsi slot v poradi.
+// -----------------------------------------------------------------------------
+
+function TryEnterBonusMap(var enteredEntry: TBMEntry): boolean;
+var
+  i: integer;
+  waitStart, elapsed: integer;
+begin
+  Result := false;
+
+  for i := 1 to Config.BM.EntryCount do
+  begin
+    if not Config.BM.Entries[i].Enabled then
+      Continue;
+
+    LogInfo('TryEnterBonusMap: sk˙öam vstup - ' + Config.BM.Entries[i].Name +
+            ' (slot ' + IntToStr(Config.BM.Entries[i].SlotKey - VK_KEY_0) + ').');
+
+    PressVKey(Config.BM.Entries[i].SlotKey);
+    Wait(300);
+
+    if not IsCountdownVisible then
+    begin
+      LogWarn('TryEnterBonusMap: ' + Config.BM.Entries[i].Name +
+              ' - countdown sa nespustil, sk˙öam ÔalöÌ slot.');
+      Continue;
+    end;
+
+    waitStart := GetSystemTime;
+    LogInfo('TryEnterBonusMap: countdown beûÌ, Ëak·m na re·lny sign·l...');
+
+    while IsCountdownVisible do
+    begin
+      Wait(300);
+      elapsed := GetSystemTime - waitStart;
+      if elapsed > (BONUSMAP_COUNTDOWN_DURATION_MS + 5000) then
+      begin
+        LogWarn('TryEnterBonusMap: countdown nezmizol ani po ' + IntToStr(elapsed) +
+                'ms - poistka, preruöujem Ëakanie.');
+        Break;
+      end;
+    end;
+
+    elapsed := GetSystemTime - waitStart;
+    if elapsed < BONUSMAP_COUNTDOWN_MIN_MS then
+    begin
+      LogWarn('TryEnterBonusMap: ' + Config.BM.Entries[i].Name +
+              ' - countdown skonËil predËasne (' + IntToStr(elapsed) +
+              'ms), pravdepodobne mapa nie je zloûen·. Sk˙öam ÔalöÌ slot.');
+      Continue;
+    end;
+
+    LogInfo('TryEnterBonusMap: countdown skutoËne skonËil po ' + IntToStr(elapsed) + 'ms.');
+    Wait(BONUSMAP_TELEPORT_PAUSE_MS);
+
+    if IsOnBonusMap then
+    begin
+      LogInfo('TryEnterBonusMap: ⁄SPECH! Vstup na ' + Config.BM.Entries[i].Name + ' potvrden˝.');
+      enteredEntry := Config.BM.Entries[i];
+
+      if not ResolveMapTheme then
+        LogWarn('TryEnterBonusMap: auto-detekcia mapovej tÈmy zlyhala, Position.MapTheme zost·va nezmenen·.')
+      else
+        LogInfo('TryEnterBonusMap: MapTheme rozpoznan· ako ' + MapThemes[Position.MapTheme].Name + ' pre BM arÈnu.');
+
+      Result := true;
+      Exit;
+    end
+    else
+      LogWarn('TryEnterBonusMap: panel po pauze nevidno - vstup pravdepodobne preruöen˝. Sk˙öam ÔalöÌ slot.');
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// ZistÌ kvadrant polohy lode na minimape (1-4), presn˝ port getquarter/
+// middlequarter z nemeckÈho bota. Minimapa 90x90px (rovnak· veækosù ako
+// origin·l mal, ûiadny prepoËet netreba).
+// Vracia 0, ak sa loÔ na minimape nenaöla (fallback na predoöl˙ hodnotu
+// nech·va volaj˙ci, presne ako v origin·li getquarter/getposi).
+// -----------------------------------------------------------------------------
+
+function GetShipQuarterOnMinimap: integer;
+var
+  shipX, shipY, posiX, posiY, quarter: integer;
+begin
+  quarter := 0;
+
+  if FindColorTol(shipX, shipY, Position.MMShipColor,
+                  Position.MiniMap.x1, Position.MiniMap.y1,
+                  Position.MiniMap.x2, Position.MiniMap.y2, MM_DOT_TOLERANCE) then
+  begin
+    posiX := shipX - Position.MiniMap.x1;
+    posiY := shipY - Position.MiniMap.y1;
+
+    if (posiX > 5) then
+      if (posiY < 5) then quarter := 3;
+    if (posiX > 85) then
+      if (posiY > 5) then quarter := 1;
+    if (posiX < 85) then
+      if (posiY > 83) then quarter := 4;
+    if (posiX < 5) then
+      if (posiY < 85) then quarter := 2;
+
+    if (posiY > 5) and (posiY < 83) then
+      if (posiX > 5) and (posiX < 85) then
+      begin
+        if (posiX <= 45) then
+          if (posiY <= 45) then quarter := 3;
+        if (posiX > 45) then
+          if (posiY <= 45) then quarter := 1;
+        if (posiX > 45) then
+          if (posiY > 45) then quarter := 4;
+        if (posiX <= 45) then
+          if (posiY > 45) then quarter := 2;
+      end;
+  end;
+
+  Result := quarter;
+end;
+
+// -----------------------------------------------------------------------------
+// N·jde NPC bodku na minimape, so ötartom hæadania v strede lode. Vracia jej
+// s˙radnice. PouûÌva FindColorSpiralTol so signat˙rou SCAR Divi 3.35+
+// (const SX, SY: Integer; out X, Y: Integer; ...).
+// -----------------------------------------------------------------------------
+
+function FindBMNpcOnMinimap(var npcX, npcY: integer): boolean;
+var
+  startX, startY: integer;
+begin
+  startX := (Position.MiniMap.x1 + Position.MiniMap.x2) div 2;
+  startY := (Position.MiniMap.y1 + Position.MiniMap.y2) div 2;
+
+  Result := FindColorSpiralTol(startX, startY, npcX, npcY, MM_DOT_COLOR_NPC,
+                               Position.MiniMap.x1, Position.MiniMap.y1,
+                               Position.MiniMap.x2, Position.MiniMap.y2,
+                               MM_DOT_TOLERANCE);
+end;
+
+// -----------------------------------------------------------------------------
+// Je NPC bodka na minimape vo vn˙tri Config.BM.MinDistPixels od lode?
+// Analog nemeckÈho: FindColorCircleTolerance(x2,y2,npcminimap,xx,yy,abstand,...)
+// KeÔûe FindColorCircleTolerance v tejto verzii SCAR Divi neexistuje, poËÌta
+// sa euklidovsk· vzdialenosù medzi loÔou a najbliûöou n·jdenou NPC bodkou.
+// -----------------------------------------------------------------------------
+
+function IsNPCTooCloseOnMinimap: boolean;
+var
+  shipX, shipY, npcX, npcY, distX, distY, dist: integer;
+begin
+  Result := false;
+
+  if not FindColorTol(shipX, shipY, Position.MMShipColor,
+                      Position.MiniMap.x1, Position.MiniMap.y1,
+                      Position.MiniMap.x2, Position.MiniMap.y2, MM_DOT_TOLERANCE) then
+    Exit;
+
+  if not FindBMNpcOnMinimap(npcX, npcY) then
+    Exit;
+
+  distX := npcX - shipX;
+  distY := npcY - shipY;
+  dist := Round(Sqrt(distX * distX + distY * distY));
+
+  Result := dist <= Config.BM.MinDistPixels;
+end;
+
+// -----------------------------------------------------------------------------
+// ⁄stupov˝ krok - port moveup/movedown/moveleft/moveright z nemeckÈho bota.
+// Klikne na bod posunut˝ od stredu seamap v danom smere (nie priamo smerom
+// od NPC - fixn˝ smer podæa kvadrantu, presne ako origin·l).
+// -----------------------------------------------------------------------------
+
+procedure BMMoveInDirection(dirX, dirY: integer);
+var
+  centerX, centerY, targetX, targetY: integer;
+begin
+  centerX := (Position.SeaMap.x1 + Position.SeaMap.x2) div 2;
+  centerY := (Position.SeaMap.y1 + Position.SeaMap.y2) div 2;
+
+  targetX := centerX + dirX * BONUSMAP_MOVE_PIXEL_DISTANCE;
+  targetY := centerY + dirY * BONUSMAP_MOVE_PIXEL_DISTANCE;
+
+  if targetX < Position.SeaMap.x1 + 10 then targetX := Position.SeaMap.x1 + 10;
+  if targetX > Position.SeaMap.x2 - 10 then targetX := Position.SeaMap.x2 - 10;
+  if targetY < Position.SeaMap.y1 + 10 then targetY := Position.SeaMap.y1 + 10;
+  if targetY > Position.SeaMap.y2 - 10 then targetY := Position.SeaMap.y2 - 10;
+
+  ClickAt(targetX, targetY);
+  Wait(300);
+end;
+
+// -----------------------------------------------------------------------------
+// ⁄stup podæa kvadrantu - port bloku z distance():
+//   quarter=1 -> ww (hore) + moveup
+//   quarter=2 -> ss (dole) + movedown
+//   quarter=3 -> aa (væavo) + moveleft
+//   quarter=4 -> dd (vpravo) + moveright
+// WASD najprv (posunie v˝rez/preruöÌ sledovanie kamery), potom klik v tom
+// istom smere na seamape.
+// -----------------------------------------------------------------------------
+
+procedure BMRetreatByQuarter(quarter: integer);
+begin
+  case quarter of
+    1: begin
+         VKeyDown(Config.Keys.MoveUp); Wait(25); VKeyUp(Config.Keys.MoveUp);
+         BMMoveInDirection(0, -1);
+       end;
+    2: begin
+         VKeyDown(Config.Keys.MoveDown); Wait(25); VKeyUp(Config.Keys.MoveDown);
+         BMMoveInDirection(0, 1);
+       end;
+    3: begin
+         VKeyDown(Config.Keys.MoveLeft); Wait(25); VKeyUp(Config.Keys.MoveLeft);
+         BMMoveInDirection(-1, 0);
+       end;
+    4: begin
+         VKeyDown(Config.Keys.MoveRight); Wait(25); VKeyUp(Config.Keys.MoveRight);
+         BMMoveInDirection(1, 0);
+       end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Hlavn· sluËka bonusovej mapy. Port shipMM/distance/angriff logiky:
+//   1. Ak je Attack tlaËidlo pripravenÈ -> N (target) + F (fire)
+//   2. Ak je NPC prÌliö blÌzko na minimape -> ˙stup podæa kvadrantu,
+//      zopakovan˝, k˝m loÔ skutoËne nezastavÌ na novej pozÌcii
+//   3. Priebeûne: sunk repair, popupy (odmeny medzi vlnami), oprava za jazdy
+// SkonËÌ, keÔ IsOnBonusMap = false (teleport sp‰ù po poslednej vlne).
+// -----------------------------------------------------------------------------
+
+procedure RunBonusMapLoop(entry: TBMEntry);
+var
+  quarter: integer;
+  curX, curY: integer;
+begin
+  LogInfo('=== Vstup do bonusovej mapy (' + entry.Name + ') - sp˙öùam BM sluËku ===');
+  BreakCameraTracking;
+  Wait(100);
+
+  SetZoomLevel(BONUSMAP_ZOOM_LEVEL);
+
+  repeat
+    if HandleSunkRepair then
+    begin
+      LogInfo('RunBonusMapLoop: loÔ bola potopen·, oprava vybaven·.');
+      Wait(1000);
+      Continue;
+    end;
+
+    CheckAndClosePopups;
+    HandleRepair;
+
+    if IsNPCTooCloseOnMinimap then
+    begin
+      quarter := GetShipQuarterOnMinimap;
+      LogInfo('RunBonusMapLoop: NPC prÌliö blÌzko, ˙stup - kvadrant ' + IntToStr(quarter) + '.');
+
+      if quarter > 0 then
+      begin
+        BMRetreatByQuarter(quarter);
+        HandleRepair;
+
+        PressVKey(Config.Keys.ToggleOpponent);
+        Wait(200);
+        Attack;
+
+        if IsShipStationaryQuick(curX, curY) then
+        begin
+          LogInfo('RunBonusMapLoop: loÔ zastavila, dotiahnutie ˙stupu (3x navyöe).');
+          BMRetreatByQuarter(quarter);
+          BMRetreatByQuarter(quarter);
+          BMRetreatByQuarter(quarter);
+        end;
+      end;
+    end;
+
+    // Vûdy sk˙s cieæ + streæbu (rovnak˝ princÌp ako origin·l - ûiadna
+    // podmienka na "je pripravenÈ tlaËidlo", cyklickÈ N+F bez ohæadu na to,
+    // Ëi predoöl˝ cieæ eöte ûije. BM nem· spoæahlivÈ prebliknutie pri smrti,
+    // takûe sa o to vÙbec nesnaûÌme zisùovaù.)
+    PressVKey(Config.Keys.ToggleOpponent);
+    Wait(200);
+    Attack;
+    Wait(300);
+
+    Wait(BONUSMAP_DISTANCE_CHECK_INTERVAL_MS);
+
+  until not IsOnBonusMap;
+
+  LogInfo('=== Bonusov· mapa dokonËen·, n·vrat na klasickÈ more ===');
+  SetZoomLevel(100);
+end;

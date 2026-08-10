@@ -1,0 +1,566 @@
+// =============================================================================
+// 33_EL_DORADO.SCAR
+// El Dorado (truhliËkov· bonusov· mapa) - farebn· detekcia truhliciek,
+// vstup do mapy, zberov· sluËka so skokmi cez minimapu.
+// NepouûÌvaù tieto funkcie na klasickom mori - farebn· detekcia by tam
+// omylom oznaËila aj cudzie lode ako truhliËky.
+// Z·vislosti: 00-05, 11_detection_map, 20_movement, 21_ship_status,
+// 22_safety_islands, 32_loot (WaitUntilShipStopsNearChest, MAX_ROUTE_POINTS,
+// CHEST_PICKUP_BUFFER_MS), 14_zoom_control
+// =============================================================================
+
+const
+  BROWN_RATIO_THRESHOLD = 0.5;     // min. podiel "hnedych" bodov v zhluku (ClusterBrownRatio)
+  STEP_POLL_INTERVAL_MS = 400;     // ako Ëasto kontrolovaù obrazovku poËas plavby
+  STEP_MAX_TRAVEL_MS = 6000;       // strop na cel˝ presun medzi v˝rezmi
+
+// -----------------------------------------------------------------------------
+// Je jeden bod "hnedy" (truhlickovo-podobny)? Z overenych dat: skutocne
+// truhlicky maju priemerne R-B v rozsahu -2 az +29, vodne efekty (pena,
+// iskrenie na hladine, akehokolvek jasu) -80 az -110 - velka bezpecna
+// medzera medzi kategoriami.
+// -----------------------------------------------------------------------------
+
+function IsChestBrown(r, g, b: integer): boolean;
+begin
+  Result := (r - b) >= -15;
+end;
+
+// -----------------------------------------------------------------------------
+// BeûÌ LEN na uz vytvorenych zhlukoch (radovo desiatky bodov, nie stovky
+// tisic) - vrati podiel bodov v zhluku, ktore su skutocne "hnede". Odolne
+// voci akemukolvek novemu typu vodneho javu (pena, iskrenie, odlesky...)
+// bez potreby pridavat dalsi specialny filter pri kazdom novom pripade -
+// namiesto vylucovania znamych vynimiek vody POTVRDZUJE pritomnost
+// skutocnej truhlicky.
+// -----------------------------------------------------------------------------
+
+function ClusterBrownRatio(const cluster: TPointArray): extended;
+var
+  i, brownCount, pr, pg, pb, c: integer;
+begin
+  brownCount := 0;
+  for i := 0 to Length(cluster) - 1 do
+  begin
+    c := GetColor(cluster[i].x, cluster[i].y);
+    ColorToRGB(c, pr, pg, pb);
+    if IsChestBrown(pr, pg, pb) then
+      brownCount := brownCount + 1;
+  end;
+
+  Result := brownCount / Length(cluster);
+end;   
+
+// -----------------------------------------------------------------------------
+// Je bounding box zhluku dostatocne kompaktny (nie pretiahnuty pruh ako
+// okraj UI panelu/text)? Truhlicky maju pomer stran typicky do ~2, tento
+// prah (3.0) ma bezpecnu rezervu. KOMPROMIS: hustejsie zoskupenia viacerych
+// blizkych truhliciek sa po SplitTPA zluceni mozu javit ako nekompaktny
+// tvar rovnako ako UI panel - vedome akceptovane, priorita je vylucit UI
+// false positives (napr. countdown panel).
+// -----------------------------------------------------------------------------
+
+function IsCompactShape(bw, bh: integer): boolean;
+var
+  longer, shorter: integer;
+begin
+  if bw >= bh then
+  begin
+    longer := bw;
+    shorter := bh;
+  end
+  else
+  begin
+    longer := bh;
+    shorter := bw;
+  end;
+
+  if shorter = 0 then
+  begin
+    Result := false;
+    Exit;
+  end;
+
+  Result := (longer / shorter) <= 3.0;
+end;      
+
+// -----------------------------------------------------------------------------
+// Farebna detekcia truhliciek - LEN pre truhlickovu mapu (osobna instancia,
+// bez inych hracov/lodi na mape). Dvojstupnovy filter:
+//   1) "nie-voda" - siroky, lacny filter na celu vzorkovaciu mriezku
+//   2) po zhlukovani, ClusterBrownRatio - potvrdi dostatok skutocne
+//      hnedych bodov v zhluku (nie len "nie-voda")
+// Funguje nezavisle od zoomu a animacneho snimku, na rozdiel od bitmap.
+// NEPOUZIVAT na klasickom mori - tam by rovnaka logika oznacila aj cudzie
+// lode ako truhlicky.
+// -----------------------------------------------------------------------------
+
+function ScanAllChestsColor(var xs, ys: TRoutePoints; startCnt: integer): integer;
+var
+  gridPts: TPointArray;
+  colors: TIntegerArray;
+  candidates: TPointArray;
+  clusters: T2DPointArray;
+  i, cnt, x, y: integer;
+  clusterCenter: TPoint;
+  brownRatio: extended;
+  scanStart, scanElapsed: integer;    
+  minX, minY, maxX, maxY, j: integer;
+begin
+  scanStart := GetSystemTime;
+  cnt := startCnt;
+
+  SetLength(gridPts, (((Position.SeaMap.x2 - Position.SeaMap.x1) div CHESTMAP_GRID_STEP) + 2) *
+                      (((Position.SeaMap.y2 - Position.SeaMap.y1) div CHESTMAP_GRID_STEP) + 2));
+  cnt := 0;
+  y := Position.SeaMap.y1;
+  while y <= Position.SeaMap.y2 do
+  begin
+    x := Position.SeaMap.x1;
+    while x <= Position.SeaMap.x2 do
+    begin
+      gridPts[cnt].x := x;
+      gridPts[cnt].y := y;
+      cnt := cnt + 1;
+      x := x + CHESTMAP_GRID_STEP;
+    end;
+    y := y + CHESTMAP_GRID_STEP;
+  end;
+  SetLength(gridPts, cnt);
+
+  colors := GetColors(gridPts);
+
+  SetLength(candidates, Length(gridPts));
+  cnt := 0;
+  for i := 0 to Length(gridPts) - 1 do
+  begin
+    if SimilarColors(colors[i], MapThemes[Position.MapTheme].WaterColor,
+                     MapThemes[Position.MapTheme].WaterTolerance) then
+      Continue;
+
+    candidates[cnt] := gridPts[i];
+    cnt := cnt + 1;
+  end;
+  SetLength(candidates, cnt);
+
+  if cnt = 0 then
+  begin
+    Result := startCnt;
+    Exit;
+  end;
+
+  clusters := SplitTPA(candidates, CHESTMAP_CLUSTER_SPLIT_DIST);
+
+  for i := 0 to Length(clusters) - 1 do
+  begin
+    if (Length(clusters[i]) < CHESTMAP_MIN_CLUSTER_POINTS) or
+       (Length(clusters[i]) > CHESTMAP_MAX_CLUSTER_POINTS) then
+      Continue;
+
+    minX := clusters[i][0].x; maxX := clusters[i][0].x;
+    minY := clusters[i][0].y; maxY := clusters[i][0].y;
+    for j := 1 to Length(clusters[i]) - 1 do
+    begin
+      if clusters[i][j].x < minX then minX := clusters[i][j].x;
+      if clusters[i][j].x > maxX then maxX := clusters[i][j].x;
+      if clusters[i][j].y < minY then minY := clusters[i][j].y;
+      if clusters[i][j].y > maxY then maxY := clusters[i][j].y;
+    end;
+
+    if not IsCompactShape(maxX - minX + 1, maxY - minY + 1) then
+      Continue;
+
+    brownRatio := ClusterBrownRatio(clusters[i]);
+    if brownRatio < BROWN_RATIO_THRESHOLD then
+      Continue;
+
+    if startCnt >= MAX_ROUTE_POINTS then
+      Break;
+
+    clusterCenter := TPAMean(clusters[i]);
+    xs[startCnt] := clusterCenter.x;
+    ys[startCnt] := clusterCenter.y;
+    startCnt := startCnt + 1;
+  end;
+
+  scanElapsed := GetSystemTime - scanStart;
+  LogInfo('ScanAllChestsColor: sken trval ' + IntToStr(scanElapsed) + 'ms, prijatych ' +
+          IntToStr(startCnt) + ' bodov spolu.');
+
+  Result := startCnt;
+end;
+
+// -----------------------------------------------------------------------------
+// Je talent ikonka pripraven· (nabit· na 100%)?
+// -----------------------------------------------------------------------------
+
+function IsTalentReady: boolean;
+var x, y: integer;
+begin
+  Result := FindBitmapTol(x, y, Bmp_TalentIcon_Ready, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
+end;
+
+// -----------------------------------------------------------------------------
+// Je countdown panel viditeæn˝?
+// -----------------------------------------------------------------------------
+
+function IsCountdownVisible: boolean;
+var x, y: integer;
+begin
+  Result := FindBitmapTol(x, y, Bmp_ChestMapCountdown, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
+end;
+
+// -----------------------------------------------------------------------------
+// Sme moment·lne na truhliËkovej mape? (over cez "opustiù mapu" panel)
+// -----------------------------------------------------------------------------
+
+function IsOnChestMap: boolean;
+var x, y: integer;
+begin
+  Result := FindBitmapTol(x, y, Bmp_ChestMapLeaveButton, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
+end;
+
+// -----------------------------------------------------------------------------
+// Sk˙si vst˙più na truhliËkov˙ mapu. Vracia true, ak vstup uspel (countdown
+// dobehol cel˝ a sme na mape). Cakanie na koniec countdownu je viazane na
+// REALNY signal (IsCountdownVisible), nie pevny Wait - zoom sa nastavuje
+// PRIEBEZNE POCAS tohto cakania (ziadny cas navyse, countdown aj tak beûÌ
+// nezavisle na pozadi). Ak countdown zmizne podozrivo skoro (< MIN_MS),
+// povazuje sa to za predcasne prerusenie, nie uspesny vstup.
+// -----------------------------------------------------------------------------
+
+function TryEnterChestMap: boolean;
+var
+  x, y: integer;
+  waitStart, elapsed: integer;
+  zoomDone: boolean;
+begin
+  Result := false;
+
+  if not IsTalentReady then
+    Exit;
+
+  LogInfo('TryEnterChestMap: talent pripraven˝, klik·m na ikonku...');
+
+  if not FindBitmapTol(x, y, Bmp_TalentIcon_Ready, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+    Exit;
+
+  ClickAt(x, y);
+  Wait(300);
+
+  if not IsCountdownVisible then
+  begin
+    LogWarn('TryEnterChestMap: countdown sa nespustil.');
+    Exit;
+  end;
+
+  waitStart := GetSystemTime;
+  zoomDone := false;
+
+  LogInfo('TryEnterChestMap: countdown beûÌ, cakam na realny signal...');
+
+  while IsCountdownVisible do
+  begin
+    if not zoomDone then
+    begin
+      SetZoomLevel(0);
+      zoomDone := true;
+    end;
+
+    Wait(300);
+
+    elapsed := GetSystemTime - waitStart;
+    if elapsed > (CHESTMAP_COUNTDOWN_DURATION_MS + 5000) then
+    begin
+      LogWarn('TryEnterChestMap: countdown nezmizol ani po ' + IntToStr(elapsed) +
+              'ms - poistka, prerusujem cakanie.');
+      Break;
+    end;
+  end;
+
+  elapsed := GetSystemTime - waitStart;
+
+  if elapsed < CHESTMAP_COUNTDOWN_MIN_MS then
+  begin
+    LogWarn('TryEnterChestMap: countdown skoncil predcasne (' + IntToStr(elapsed) +
+            'ms < ' + IntToStr(CHESTMAP_COUNTDOWN_MIN_MS) + 'ms) - pravdepodobne prerusenie.');
+    Exit;
+  end;
+
+  LogInfo('TryEnterChestMap: countdown skutocne skoncil po ' + IntToStr(elapsed) + 'ms.');
+  LogInfo('TryEnterChestMap: dodatoËn· pauza na teleport/naËÌtanie mapy...');
+  Wait(CHESTMAP_TELEPORT_PAUSE_MS);
+
+  if IsOnChestMap then
+  begin
+    LogInfo('TryEnterChestMap: ⁄SPECH! Vstup na mapu potvrden˝.');
+    Position.MapTheme := 1;
+    LogInfo('TryEnterChestMap: MapTheme doËasne prepnut· na modr˙ (1) pre truhliËkov˙ mapu.');
+    Result := true;
+  end
+  else
+  begin
+    LogWarn('TryEnterChestMap: panel po pauze nevidno - vstup pravdepodobne preruöen˝.');
+    Result := false;
+  end;
+end;
+
+// =============================================================================
+// ZBER NA TRUHLI»KOVEJ MAPE
+//
+// Zber: pri KAéDOM pr·zdnom/vyËerpanom cykle sa v˝rez naskenuje (farebna
+// detekcia, max oddialenie), n·jdenÈ body sa zoradia nearest-neighbor
+// trasou OD POSLEDNEJ ZN¡MEJ POZÕCIE lode (posledn˝ ˙speön˝ pickup, alebo
+// stred v˝rezu pri ˙plne prvom skene) a cel· trasa sa postupne odklika.
+// Po dokonËenÌ trasy (alebo ak sken niË nenaöiel) sa cyklus opakuje.
+//
+// Presun medzi v˝rezmi (keÔ sken niË nen·jde): veæk˝ skok cez minimapu do
+// PROTIºAHL…HO kvadrantu od aktu·lnej pozÌcie lode + Drive + Center.
+// PoËas plavby sa priebeûne kontroluje obrazovka - ak sa objavia truhliËky
+// skÙr, neû loÔ dorazÌ do stredu novÈho v˝rezu, plavba sa OKAMéITE preruöÌ.
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// ZoradÌ body do trasy metÛdou "najbliûöÌ ÔalöÌ" (nearest-neighbor) od
+// ötartovacej pozÌcie. VhodnÈ pre riedke, nepravidelnÈ zhluky - ide vûdy
+// k fyzicky najbliûöiemu zost·vaj˙cemu bodu.
+// -----------------------------------------------------------------------------
+
+procedure SortChestRouteNearest(var xs, ys: TRoutePoints; cnt, startX, startY: integer);
+var
+  i, j, bestIdx, bestDist, dist, diffX, diffY, curX, curY, tmpX, tmpY: integer;
+begin
+  curX := startX;
+  curY := startY;
+
+  for i := 0 to cnt - 1 do
+  begin
+    bestDist := 999999;
+    bestIdx := i;
+
+    for j := i to cnt - 1 do
+    begin
+      diffX := xs[j] - curX;
+      if diffX < 0 then diffX := diffX * -1;
+      diffY := ys[j] - curY;
+      if diffY < 0 then diffY := diffY * -1;
+      dist := diffX + diffY;
+
+      if dist < bestDist then
+      begin
+        bestDist := dist;
+        bestIdx := j;
+      end;
+    end;
+
+    tmpX := xs[i]; xs[i] := xs[bestIdx]; xs[bestIdx] := tmpX;
+    tmpY := ys[i]; ys[i] := ys[bestIdx]; ys[bestIdx] := tmpY;
+
+    curX := xs[i];
+    curY := ys[i];
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Klikne na minimapu do kvadrantu PROTIºAHL…HO od toho, kde je moment·lne
+// loÔ - garantuje re·lny, veæk˝ presun namiesto n·hodnej öance na skok
+// do toho istÈho (alebo blÌzkeho) miesta.
+// -----------------------------------------------------------------------------
+
+procedure JumpToDistantQuadrant;
+var
+  shipX, shipY: integer;
+  shipQuadrant, targetQuadrant: integer;
+  mmWidth, mmHeight, halfW, halfH: integer;
+  mx, my: integer;
+  gotShip: boolean;
+begin
+  mmWidth := Position.MiniMap.x2 - Position.MiniMap.x1;
+  mmHeight := Position.MiniMap.y2 - Position.MiniMap.y1;
+  halfW := mmWidth div 2;
+  halfH := mmHeight div 2;
+
+  gotShip := FindColor(shipX, shipY, Position.MMShipColor,
+                       Position.MiniMap.x1, Position.MiniMap.y1,
+                       Position.MiniMap.x2, Position.MiniMap.y2);
+
+  if gotShip then
+  begin
+    if shipX < Position.MiniMap.x1 + halfW then
+    begin
+      if shipY < Position.MiniMap.y1 + halfH then shipQuadrant := 1
+      else shipQuadrant := 3;
+    end
+    else
+    begin
+      if shipY < Position.MiniMap.y1 + halfH then shipQuadrant := 2
+      else shipQuadrant := 4;
+    end;
+
+    case shipQuadrant of
+      1: targetQuadrant := 4;
+      2: targetQuadrant := 3;
+      3: targetQuadrant := 2;
+    else
+      targetQuadrant := 1;
+    end;
+  end
+  else
+  begin
+    shipQuadrant := 0;
+    targetQuadrant := 1 + Random(4);
+  end;
+
+  case targetQuadrant of
+    1: begin
+         mx := Position.MiniMap.x1 + 5 + Random(halfW - 10);
+         my := Position.MiniMap.y1 + 5 + Random(halfH - 10);
+       end;
+    2: begin
+         mx := Position.MiniMap.x1 + halfW + 5 + Random(halfW - 10);
+         my := Position.MiniMap.y1 + 5 + Random(halfH - 10);
+       end;
+    3: begin
+         mx := Position.MiniMap.x1 + 5 + Random(halfW - 10);
+         my := Position.MiniMap.y1 + halfH + 5 + Random(halfH - 10);
+       end;
+    4: begin
+         mx := Position.MiniMap.x1 + halfW + 5 + Random(halfW - 10);
+         my := Position.MiniMap.y1 + halfH + 5 + Random(halfH - 10);
+       end;
+  end;
+
+  ClickAt(mx, my);
+  RandomWait(50);
+
+  LogInfo('JumpToDistantQuadrant: loÔ v kvadrante ' + IntToStr(shipQuadrant) +
+          ', skok do ' + IntToStr(targetQuadrant) + ' [' + IntToStr(mx) + ',' + IntToStr(my) + ']');
+end;
+
+// -----------------------------------------------------------------------------
+// Veæk˝ skok cez minimapu (do protiæahlÈho kvadrantu) + Drive + Center,
+// s priebeûnou kontrolou poËas plavby. Ak sa truhliËky objavia skÙr, neû
+// loÔ dorazÌ do stredu novÈho v˝rezu, plavba sa OKAMéITE preruöÌ
+// (BreakCameraTracking) - öetrÌ Ëas, netreba Ëakaù na celÈ dopl·vanie.
+// Vracia false, ak sa loÔ zjavne vÙbec nepohla.
+// -----------------------------------------------------------------------------
+
+function StepViewport: boolean;
+var
+  shipXBefore, shipYBefore, shipXAfter, shipYAfter: integer;
+  elapsed, peekCnt: integer;
+  peekXs, peekYs: TRoutePoints;
+  foundEarly: boolean;
+  loopStart, realDelta: integer;
+begin
+  FindColor(shipXBefore, shipYBefore, Position.MMShipColor,
+           Position.MiniMap.x1, Position.MiniMap.y1,
+           Position.MiniMap.x2, Position.MiniMap.y2);
+
+  JumpToDistantQuadrant;
+  Wait(200);
+  Drive;
+  Wait(150);
+  Center;
+
+  elapsed := 0;
+  foundEarly := false;
+
+  while elapsed < STEP_MAX_TRAVEL_MS do
+  begin
+    loopStart := GetSystemTime;
+    Wait(STEP_POLL_INTERVAL_MS);
+
+    peekCnt := ScanAllChestsColor(peekXs, peekYs, 0);
+    if peekCnt > 0 then
+    begin
+      foundEarly := true;
+      Break;
+    end;
+
+    if not IsOnChestMap then
+      Break;
+
+    realDelta := GetSystemTime - loopStart;
+    elapsed := elapsed + realDelta;
+  end;
+
+  BreakCameraTracking;
+  Wait(100);
+
+  FindColor(shipXAfter, shipYAfter, Position.MMShipColor,
+           Position.MiniMap.x1, Position.MiniMap.y1,
+           Position.MiniMap.x2, Position.MiniMap.y2);
+
+  if foundEarly then
+    LogInfo('StepViewport: truhliËky n·jdenÈ poËas plavby, preruöujem skÙr.');
+
+  Result := (shipXBefore <> shipXAfter) or (shipYBefore <> shipYAfter);
+end;
+
+// -----------------------------------------------------------------------------
+// Zberova slucka na truhlickovej mape - v kazdom cykle naskenuje vyrez,
+// zoradi najdene body nearest-neighbor trasou OD POSLEDNEJ ZNAMEJ POZICIE
+// lode (nie od stredu vyrezu - presnejsi start prveho klika pri druhom a
+// dalsom skene), a odklika celu trasu. Ak sken nic nenajde, skoci na iny
+// vyrez cez minimapu.
+// -----------------------------------------------------------------------------
+
+procedure RunChestMapLoop;
+var
+  xs, ys: TRoutePoints;
+  cnt, i: integer;
+  stopped: boolean;
+  lastX, lastY: integer;
+  totalAttempted: integer;
+begin
+  LogInfo('=== Truhlickova mapa: lokalny zber + skok cez minimapu ===');
+
+  BreakCameraTracking;
+  Wait(100);
+  totalAttempted := 0;
+
+  lastX := (Position.SeaMap.x1 + Position.SeaMap.x2) div 2;
+  lastY := (Position.SeaMap.y1 + Position.SeaMap.y2) div 2;
+
+  while IsOnChestMap do
+  begin
+    CheckAndClosePopups;
+
+    cnt := ScanAllChestsColor(xs, ys, 0);
+
+    if cnt > 0 then
+    begin
+      SortChestRouteNearest(xs, ys, cnt, lastX, lastY);
+
+      LogInfo('RunChestMapLoop: napl·novan· trasa cez ' + IntToStr(cnt) + ' truhliËiek.');
+
+      for i := 0 to cnt - 1 do
+      begin
+        if not IsOnChestMap then
+          Break;
+
+        ClickAt(xs[i], ys[i]);
+        RandomWait(Config.Timing.RandomWait);
+        Wait(600);
+        stopped := WaitUntilShipStopsNearChest(7000);
+        if stopped then
+          Wait(CHEST_PICKUP_BUFFER_MS)
+        else
+          LogWarn('RunChestMapLoop: zastavenie sa nepotvrdilo do stropu.');
+
+        lastX := xs[i];
+        lastY := ys[i];
+        totalAttempted := totalAttempted + 1;
+      end;
+    end
+    else
+    begin
+      LogInfo('RunChestMapLoop: v˝rez pr·zdny, skok cez minimapu.');
+      StepViewport;
+    end;
+  end;
+
+  SetZoomLevel(100);
+  LogInfo('=== Truhlickova mapa: koniec, celkovo pokusov o zber: ' + IntToStr(totalAttempted) + ' ===');
+end;

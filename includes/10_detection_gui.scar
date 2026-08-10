@@ -1,0 +1,273 @@
+// =============================================================================
+// 10_DETECTION_GUI.SCAR
+// Auto-detekcia GUI prvkov: SeaMap, MiniMap, RepButton, AttackButton, HP/Voodoo
+// bar, mÛd minimapy (Chest/NPC prepÌnaË).
+// Kaûd· funkcia m· vzor: sk˙s auto -> fallback na manu·l -> error.
+// Z·vislosti: 00-05
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// SEAMAP - hlavn· mapa
+// -----------------------------------------------------------------------------
+
+function DetectSeaMap: boolean;
+var x, y: integer;
+begin
+  Result := false;
+
+  if FindBitmapTol(x, y, Bmp_UI_SeaMap, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 100) then
+  begin
+    Position.SeaMap := MakeRect(x + 10, y + 12, x + 808, y + 627);
+    LogInfo('SeaMap auto-detected: ' + RectToStr(Position.SeaMap));
+    Result := true;
+    Exit;
+  end;
+
+  if IsRectValid(Config.Manual.SeaMap) then
+  begin
+    Position.SeaMap := Config.Manual.SeaMap;
+    LogInfo('SeaMap loaded from manual config: ' + RectToStr(Position.SeaMap));
+    Result := true;
+    Exit;
+  end;
+
+  LogError('SeaMap not found! Auto-detection failed and no manual coords set.');
+  LogError('Ak hr·ö na "Maximum" nastavenÌ mora, vyplÚ Config.Manual.SeaMap.');
+end;
+
+// -----------------------------------------------------------------------------
+// MINIMAP - mal· mapa v rohu
+// -----------------------------------------------------------------------------
+
+function DetectMiniMap: boolean;
+var x, y: integer;
+begin
+  Result := false;
+
+  if FindBitmapTol(x, y, Bmp_UI_MiniMap, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  begin
+    Position.MiniMap := MakeRect(x - 96, y - 26, x - 2, y + 69);
+    LogInfo('MiniMap auto-detected: ' + RectToStr(Position.MiniMap));
+    Result := true;
+    Exit;
+  end;
+
+  if IsRectValid(Config.Manual.MiniMap) then
+  begin
+    Position.MiniMap := Config.Manual.MiniMap;
+    LogInfo('MiniMap loaded from manual config: ' + RectToStr(Position.MiniMap));
+    Result := true;
+    Exit;
+  end;
+
+  LogError('MiniMap not found! Skontroluj, Ëi je minimapa plne viditeæn·.');
+end;
+
+// -----------------------------------------------------------------------------
+// REP BUTTON - pozÌcia tlaËidla opravy
+// -----------------------------------------------------------------------------
+
+function DetectRepButton: boolean;
+var x, y: integer;
+begin
+  Result := false;
+
+  if FindBitmapTol(x, y, Bmp_UI_CanRepair_Clean, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_UI_CanRepair_Overlay, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_UI_Repairing, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_UI_Repaired, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  begin
+    Position.RepButton := MakeRect(x - 4, y - 25, x + 36, y + 15);
+    LogInfo('RepButton auto-detected: ' + RectToStr(Position.RepButton));
+    Result := true;
+    Exit;
+  end;
+
+  if IsRectValid(Config.Manual.RepButton) then
+  begin
+    Position.RepButton := Config.Manual.RepButton;
+    LogInfo('RepButton loaded from manual config: ' + RectToStr(Position.RepButton));
+    Result := true;
+    Exit;
+  end;
+
+  LogError('RepButton not found! Uisti sa, ûe RepButton oblasù je viditeæn·,');
+  LogError('alebo vyplÚ Config.Manual.RepButton.');
+end;
+
+// -----------------------------------------------------------------------------
+// ATTACK BUTTON - pozÌcia tlaËidla ˙toku
+// -----------------------------------------------------------------------------
+
+function DetectAttackButton: boolean;
+var x, y: integer;
+begin
+  Result := false;
+
+  if FindBitmapTol(x, y, Bmp_AttackButton_Default, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_AttackButton_Visible, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_AttackCooldown, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  begin
+    Position.AttackButton := MakeRect(x - 12, y - 29, x + 28, y + 13);
+    LogInfo('AttackButton auto-detected: ' + RectToStr(Position.AttackButton));
+    Result := true;
+    Exit;
+  end;
+
+  if IsRectValid(Config.Manual.AttackButton) then
+  begin
+    Position.AttackButton := Config.Manual.AttackButton;
+    LogInfo('AttackButton loaded from manual config: ' + RectToStr(Position.AttackButton));
+    Result := true;
+    Exit;
+  end;
+
+  LogError('AttackButton not found! Uisti sa, ûe Attack tlaËidlo je viditeænÈ,');
+  LogError('alebo vyplÚ Config.Manual.AttackButton.');
+end;
+
+// -----------------------------------------------------------------------------
+// BOARDING BUTTON - pozÌcia ikonky prepadnutia. Sk˙öa oba moûnÈ stavy
+// (Default/Visible), keÔûe pri ötarte bota nevieme, v akom stave sa ikonka
+// pr·ve nach·dza (rovnak˝ vzor ako DetectAttackButton). NekritickÈ (ako
+// VoodooBar) - ak sa nen·jde, IsBoardingAvailable spadne sp‰ù na
+// celoobrazovkovÈ hæadanie.
+// -----------------------------------------------------------------------------
+
+function DetectBoardingButton: boolean;
+var x, y: integer;
+begin
+  Result := false;
+
+  if FindBitmapTol(x, y, Bmp_BoardingIcon_Default, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_BoardingIcon_Visible, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  begin
+    Position.BoardingButton := MakeRect(x + BOARDING_ICON_OFFSET_X1, y + BOARDING_ICON_OFFSET_Y1,
+                                        x + BOARDING_ICON_OFFSET_X2, y + BOARDING_ICON_OFFSET_Y2);
+    LogInfo('BoardingButton auto-detected: ' + RectToStr(Position.BoardingButton));
+    Result := true;
+    Exit;
+  end;
+
+  LogWarn('BoardingButton not found! (NekritickÈ - IsBoardingAvailable spadne na celoobrazovkovÈ hæadanie.)');
+  Result := true;
+end;
+
+// -----------------------------------------------------------------------------
+// HP BAR - detekcia pozÌcie a farieb
+// -----------------------------------------------------------------------------
+
+function DetectHpBar: boolean;
+var x, y: integer;
+begin
+  Result := false;
+
+  if FindBitmapTol(x, y, Bmp_HpBar_Normal, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_HpBar_Critical, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  begin
+    Position.HpBar.x1 := x + 2;
+    Position.HpBar.x2 := x + 181;
+    Position.HpBar.y  := y - 1;
+    Position.HpBar.ColorNormal := 1531413;
+    Position.HpBar.ColorCritical := 1704091;
+    LogInfo('HpBar auto-detected: x1=' + IntToStr(Position.HpBar.x1) +
+            ', x2=' + IntToStr(Position.HpBar.x2) +
+            ', y=' + IntToStr(Position.HpBar.y));
+    Result := true;
+    Exit;
+  end;
+
+  LogError('HpBar not found! Uisti sa, ûe si PLNE opraven˝ a HP bar je viditeæn˝.');
+end;
+
+// -----------------------------------------------------------------------------
+// VOODOO BAR - detekcia pozÌcie a farby
+// -----------------------------------------------------------------------------
+
+function DetectVoodooBar: boolean;
+var x, y: integer;
+begin
+  Result := false;
+
+  if FindBitmapTol(x, y, Bmp_VoodooBar, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  begin
+    Position.VoodooBar.x1 := x + 2;
+    Position.VoodooBar.x2 := x + 181;
+    Position.VoodooBar.y  := y - 1;
+    Position.VoodooBar.ColorNormal := 11731060;
+    Position.VoodooBar.ColorCritical := 11731060;
+    LogInfo('VoodooBar auto-detected: x1=' + IntToStr(Position.VoodooBar.x1) +
+            ', x2=' + IntToStr(Position.VoodooBar.x2) +
+            ', y=' + IntToStr(Position.VoodooBar.y));
+    Result := true;
+    Exit;
+  end;
+
+  LogWarn('VoodooBar not found! (NekritickÈ - voodoo je voliteæn· funkcia.)');
+  Result := true;
+end;
+
+// -----------------------------------------------------------------------------
+// ZistÌ, Ëi je aktu·lne aktÌvny mÛd truhliËiek/NPC na minimape. Ikonka na
+// prepnutie je MIMO samotnej minimapy (stÂpec ikoniek væavo od nej), preto
+// sa hæad· v rozöÌrenej oblasti (MM_MODE_ICON_MARGIN_LEFT doæava).
+// -----------------------------------------------------------------------------
+
+function DetectMinimapMode: TMinimapMode;
+var
+  x, y: integer;
+  x1, y1, x2, y2: integer;
+begin
+  x1 := Position.MiniMap.x1 - MM_MODE_ICON_MARGIN_LEFT;
+  y1 := Position.MiniMap.y1 - MM_MODE_ICON_MARGIN;
+  x2 := Position.MiniMap.x2 + MM_MODE_ICON_MARGIN;
+  y2 := Position.MiniMap.y2 + MM_MODE_ICON_MARGIN;
+
+  if FindBitmapTol(x, y, Bmp_MiniMap_ChestMode, x1, y1, x2, y2, 20) then
+    Result := mmChest
+  else if FindBitmapTol(x, y, Bmp_MiniMap_NPCMode, x1, y1, x2, y2, 20) then
+    Result := mmNpc
+  else
+    Result := mmNone;
+end;
+
+// -----------------------------------------------------------------------------
+// ZaistÌ, ûe minimapa je v poûadovanom mÛde - ak nie je, klikne na
+// prepÌnaciu ikonku (jeden klik = posun na druh˝ stav).
+// -----------------------------------------------------------------------------
+
+function EnsureMinimapMode(desiredMode: TMinimapMode): boolean;
+var
+  x, y: integer;
+  x1, y1, x2, y2: integer;
+  attempts: integer;
+begin
+  Result := false;
+  attempts := 0;
+
+  x1 := Position.MiniMap.x1 - MM_MODE_ICON_MARGIN_LEFT;
+  y1 := Position.MiniMap.y1 - MM_MODE_ICON_MARGIN;
+  x2 := Position.MiniMap.x2 + MM_MODE_ICON_MARGIN;
+  y2 := Position.MiniMap.y2 + MM_MODE_ICON_MARGIN;
+
+  while (DetectMinimapMode <> desiredMode) and (attempts < 3) do
+  begin
+    if FindBitmapTol(x, y, Bmp_MiniMap_ChestMode, x1, y1, x2, y2, 20) or
+       FindBitmapTol(x, y, Bmp_MiniMap_NPCMode, x1, y1, x2, y2, 20) then
+    begin
+      ClickAt(x, y);
+      RandomWait(Config.Timing.RandomWait);
+      Wait(300);
+    end
+    else
+    begin
+      LogWarn('EnsureMinimapMode: ikonka mÛdu nen·jden· v ûiadnom stave.');
+      Exit;
+    end;
+
+    attempts := attempts + 1;
+  end;
+
+  Result := (DetectMinimapMode = desiredMode);
+  CurrentMinimapMode := DetectMinimapMode;
+end;

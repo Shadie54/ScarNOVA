@@ -1,0 +1,236 @@
+// =============================================================================
+// 00_TYPES.SCAR
+// DefinÌcie typov - records, enums, type aliasy.
+// Z·vislosti: ûiadne (musÌ byù includovanÈ prvÈ).
+// =============================================================================
+
+type
+
+  // =============================================================================
+  // Z¡KLADN… GEOMETRICK… TYPY
+  // =============================================================================
+
+  // ObdÂûnik - oblasù na obrazovke definovan· dvoma bodmi
+  TSBRect = record
+    x1, y1, x2, y2: integer;
+  end;    
+  
+  TRoutePoints = array[0..63] of integer;
+  
+  // Stavov˝ bar (HP alebo Voodoo) - jeden riadok pixelov na kontrolu ˙rovne
+  TSBStatusBar = record
+    x1, x2: integer;
+    y: integer;
+    ColorNormal: integer;
+    ColorCritical: integer;
+  end;
+
+
+  // =============================================================================
+  // MAPOV¡ T…MA A OSTROVY
+  // =============================================================================
+
+  // Mapov· tÈma - farba mora (modrÈ/zelenÈ/hnedÈ)
+  TMapTheme = record
+    Name: string;
+    WaterColor: integer;
+    WaterTolerance: integer;
+  end;
+
+  // Cechovn˝ ostrov - bitmapa naviazan· na konkrÈtnu mapov˙ tÈmu
+  TIslandBitmap = record
+    MapTheme: integer;
+    Bitmap: TSCARBitmap;
+    Tolerance: integer;
+  end;
+
+  // Smer nebezpeËenstva (odkiaæ hrozÌ ostrov) - pre smerovan˝ ˙nik
+  TDangerDirection = (
+    ddNone,
+    ddLeft,
+    ddRight,
+    ddUp,
+    ddDown
+  );                             
+  
+  // mÛd minimapy (truhliËky/NPC)
+  TMinimapMode = (mmNone, mmChest, mmNpc);
+
+
+  // =============================================================================
+  // CIELE (vraky, NPC, truhliËky)
+  // =============================================================================
+
+  // Typ cieæa - kategÛrie objektov, ktorÈ bot mÙûe loviù
+  TTargetType = (
+    ttShipwreck,
+    ttNPC,
+    ttChest,
+    ttPlayer,
+    ttGlitzy
+  );
+
+  // KonkrÈtna bitmapa cieæa - naviazan· na typ, tÈmu a pomenovan˝ variant
+   TTargetBitmap = record
+    TargetType: TTargetType;
+    VariantName: string;
+    MapTheme: integer;
+    Bitmap: TSCARBitmap;
+    Tolerance: integer;
+    OffsetX: integer;
+    OffsetY: integer;
+    Enabled: boolean;
+    Priority: integer;      // NOV… - vyööie ËÌslo = vyööia priorita pri hæadanÌ
+  end;
+
+
+  // =============================================================================
+  // STAV BOTA
+  // =============================================================================
+
+  TBotState = (
+    bsIdle,
+    bsMoving,
+    bsSeekingTarget,
+    bsAttacking,
+    bsRepairing,
+    bsAvoidingIsland,
+    bsLooting,
+    bsShuttingDown
+  );
+
+  // ==========================================================================
+  // HERN… KATEG”RIE (pouûÌvateæsky viditeænÈ, formul·r)
+  // Na rozdiel od TTargetType (vn˙torn· klasifik·cia bitm·p), toto s˙
+  // kategÛrie tak, ako ich vidÌ pouûÌvateæ v nastaveniach:
+  //   hcNPC      = aktÌvne lovenÈ delami (z·loûka NPC)
+  //   hcMonsters = harp˙novanÈ vraky/prÌöery (z·loûka Monsters)
+  //   hcLoot     = zbieranÈ truhliËky + glitzy (z·loûka Loot)
+  // ==========================================================================
+
+  THuntCategory = (
+    hcNPC,
+    hcMonsters,
+    hcLoot
+  );
+
+  // ==========================================================================
+  // REéIM PLAVBY (ako bot naviguje medzi v˝rezmi)
+  // ==========================================================================
+
+  TPrimaryNavMode = (
+    pnNPCHunt,       // minimapa mmNpc, aktÌvne sledovanie NPC bodiek
+    pnChestHunt,     // minimapa mmChest, aktÌvne sledovanie truhliËka bodiek
+    pnTravel          // corner-run / LongRangeTravel, bez bodiek
+  );      
+  
+  // ==========================================================================
+  // BONUSOV… MAPY (Quickbelt systÈm - zverokruhovÈ mapy Virgo, Capricornus...)
+  // ==========================================================================
+
+  // Jedna poloûka v Quickbelt zozname - jedna bonusov· mapa priraden· slotu
+  TBMEntry = record
+    Name: string;
+    SlotKey: integer;
+    Enabled: boolean;
+  end;
+
+  TQuickbeltConfig = record
+    Entries: array[1..10] of TBMEntry;
+    EntryCount: integer;
+    MinDistPixels: integer;
+    MaxDistPixels: integer;
+  end;
+  
+  // =============================================================================
+  // KONFIGUR¡CIA (sub-recordy pre TBotConfig)
+  // =============================================================================
+
+  // Kl·vesovÈ skratky hry
+  TKeyBindings = record
+    Fire: integer;
+    Drive: integer;
+    Repair: integer;
+    ToShip: integer;
+    AbortAttack: integer; 
+    ToggleOpponent: integer;
+    Boarding: integer;
+    MoveUp: integer;   
+    MoveDown: integer;    // NOV… - potrebnÈ pre BM distanËnÈ riadenie
+    MoveLeft: integer;    // NOV…
+    MoveRight: integer;   // NOV…
+  end;
+
+  // »asovanie - waity a delaye v milisekund·ch
+  TTimingSettings = record
+    StartWait: integer;
+    CheckMoveWait: integer;
+    RandomWait: integer;
+  end;
+
+  // Manu·lne s˙radnice GUI - fallback ak auto-detekcia zlyh·
+  TManualCoords = record
+    SeaMap: TSBRect;
+    MiniMap: TSBRect;
+    RepButton: TSBRect;
+    AttackButton: TSBRect;
+  end;
+
+  // Nastavenia opravy lode - nahradza povodny RepairThreshold/SunkRepairChoice
+  TRepairSettings = record
+    WhileWorking: boolean;
+    TryBelowPercent: integer;
+    ForceAtPercent: integer;
+    FullBeforeAttack: boolean;
+    UseEmergencyRevive: boolean;
+    AutoReviveDelaySec: integer;
+  end;         
+  
+  // Hlavn· konfigur·cia bota - to, Ëo uûÌvateæ nastavuje
+  TBotConfig = record
+    // Z·kladnÈ
+    HoursToRun: integer;
+    MapTheme: integer;
+    AvoidIslands: boolean;
+    SunkRepairChoice: integer;
+
+    // StratÈgia
+    NavMode: TPrimaryNavMode;
+    HuntPriority: array[1..3] of THuntCategory;
+
+    // BonusovÈ mapy
+    BM: TQuickbeltConfig;        // NOV…
+
+    // Sub-nastavenia
+    Keys: TKeyBindings;
+    Timing: TTimingSettings;
+    Manual: TManualCoords;
+    Repair: TRepairSettings;
+  end;
+
+  
+  // =============================================================================
+  // RUNTIME POZÕCIE (v˝sledok auto-detekcie/manu·lu pri ötarte)
+  // =============================================================================
+
+  TBotPosition = record
+    SeaMap: TSBRect;
+    MiniMap: TSBRect;
+    RepButton: TSBRect;
+    AttackButton: TSBRect; 
+    BoardingButton: TSBRect;
+
+    HpBar: TSBStatusBar;
+    VoodooBar: TSBStatusBar;
+
+    MapTheme: integer;
+    MMShipColor: integer;
+
+    ZoomBaseX: integer;
+    ZoomBottomY: integer;      // 0%
+    ZoomTopY: integer;         // 100%
+    ZoomPxPerPercent: extended;
+    ZoomCalibrated: boolean;
+  end;    
+  
+ 

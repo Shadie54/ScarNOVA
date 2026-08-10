@@ -1,0 +1,93 @@
+// =============================================================================
+// 02_GLOBALS.SCAR
+// Glob·lne premennÈ - deklar·cie zdielan˝ch stavov.
+// Z·vislosti: 00_types.scar, 01_constants.scar
+// =============================================================================
+
+var
+  // ---------------------------------------------------------------------------
+  // HlavnÈ konfiguraËnÈ a runtime z·znamy
+  // ---------------------------------------------------------------------------
+  Config: TBotConfig;          // to, Ëo uûÌvateæ nastavil
+  Position: TBotPosition;      // to, Ëo bot zistil pri ötarte
+  //BotState: TBotState;         // aktu·lny stav bota
+
+  // ---------------------------------------------------------------------------
+  // MapovÈ tÈmy (indexovanÈ 1..MAX_MAP_THEMES)
+  // ---------------------------------------------------------------------------
+  MapThemes: array[1..MAX_MAP_THEMES] of TMapTheme;
+
+  // ---------------------------------------------------------------------------
+  // Ciele, ktorÈ bot mÙûe loviù (bitmapy naviazanÈ na tÈmu)
+  // ---------------------------------------------------------------------------
+  TargetBitmaps: array[1..MAX_TARGET_BITMAPS] of TTargetBitmap;
+  TargetBitmapCount: integer;
+  TargetSearchOrder: array[1..MAX_TARGET_BITMAPS] of integer;   // NOV…
+     
+  IslandBitmaps: array[1..MAX_ISLAND_BITMAPS] of TIslandBitmap;
+  IslandBitmapCount: integer;      
+  
+  // ---------------------------------------------------------------------------
+  // UI prvky
+  // ---------------------------------------------------------------------------
+  LastCombatActionTime: integer;    
+       
+  // ---------------------------------------------------------------------------
+  // UI bitmapy (nez·vislÈ od mapovej tÈmy)
+  // ---------------------------------------------------------------------------
+  Bmp_UI_SeaMap: TSCARBitmap;
+  Bmp_UI_MiniMap: TSCARBitmap; 
+  Bmp_MiniMap_ChestMode: TSCARBitmap;   // (uû existuje, len ju znova vyuûijeme)
+  Bmp_MiniMap_NPCMode: TSCARBitmap;     // (uû existuje)
+  Bmp_UI_CanRepair_Clean: TSCARBitmap;    // RepButton - mÙûem opraviù, bez overlay
+  Bmp_UI_CanRepair_Overlay: TSCARBitmap;  // RepButton - mÙûem opraviù, s red overlay
+  Bmp_UI_Repairing: TSCARBitmap;          // RepButton - prebieha oprava   
+  Bmp_UI_Repaired: TSCARBitmap;           // RepButton - opravenÈ full / nemÙûem opraviù               
+  Bmp_UI_HpIcon: TSCARBitmap;
+  Bmp_UI_LogoutIcon: TSCARBitmap;
+  Bmp_UI_ReppingIcon: TSCARBitmap;
+  Bmp_UI_ReppingIcon2: TSCARBitmap;  
+  Bmp_ZoomHandle: TSCARBitmap;  
+  Bmp_UI_CloseMessage: TSCARBitmap;
+  Bmp_UI_CloseMessage2: TSCARBitmap;
+  Bmp_UI_LoginMessage: TSCARBitmap;         // relogin tlaËidlo (v˝padok pripojenia/servera)
+  Bmp_SunkWindow_Standard: TSCARBitmap;
+  Bmp_SunkWindow_Emergency: TSCARBitmap;       
+  Bmp_AttackButton_Visible: TSCARBitmap;    // Attack tlaËidlo - viditeænÈ (pripraven˝ strieæaù / cieæ zniËen˝)
+  Bmp_AttackButton_Default: TSCARBitmap;    // Attack tlaËidlo - zaöednutÈ (nepripraven˝ strieæaù)     
+  Bmp_BoardingIcon_Visible: TSCARBitmap;
+  Bmp_BoardingIcon_Default: TSCARBitmap;
+  Bmp_AttackCooldown: TSCARBitmap;          // Attack tlaËidlo - so svetl˝m layoutom cooldownu  (cooldown hodinov˝ grafick˝ efekt)
+  Bmp_HpBar_Normal: TSCARBitmap;            // HP bar - æav˝ okraj, norm·lny (zelen˝) stav
+  Bmp_HpBar_Critical: TSCARBitmap;          // HP bar - æav˝ okraj, kritick˝ (Ëerven˝) stav
+  Bmp_VoodooBar: TSCARBitmap;               // Voodoo bar - æav˝ okraj (fialov·)
+  Bmp_TalentIcon_Ready: TSCARBitmap;        // talent na 100%, pripraven˝ pouûiù
+  Bmp_ChestMapCountdown: TSCARBitmap;       // countdown panel (10s odpoËet)
+  Bmp_ChestMapLeaveButton: TSCARBitmap;     // "opustiù mapu" panel (viditeæn˝, k˝m sme tam)   
+  
+  
+  Crystal_Vuur_Icon: TSCARBitmap;
+  
+  
+ 
+
+  // ---------------------------------------------------------------------------
+  // Runtime premennÈ - Ëas ötartu, poËÌtadl·
+  // ---------------------------------------------------------------------------
+  StartTime: integer;          // Ëas ötartu bota (pre TimeCheck)     
+  
+  // Corner-run: 4 rohovÈ waypointy (minimap-s˙radnice), poradie TL,TR,BR,BL
+  // (susednÈ indexy zdieæaj˙ hranu mapy - obch·dzanie obvodu, nie diagon·la)
+
+  MobileVariantNames: array[1..MAX_MOBILE_VARIANTS] of string;
+  MobileVariantEnabled: array[1..MAX_MOBILE_VARIANTS] of boolean;
+  MobileVariantCount: integer;
+  
+  CachedIslandX, CachedIslandY: integer;
+  CachedIslandFound: boolean; 
+  
+  AmmoVariantNames: array[1..MAX_AMMO_VARIANTS] of string;
+  AmmoVariantKeys: array[1..MAX_AMMO_VARIANTS] of integer;
+  AmmoVariantCount: integer;  
+  
+  CurrentMinimapMode: TMinimapMode;

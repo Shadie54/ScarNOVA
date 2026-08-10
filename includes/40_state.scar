@@ -1,0 +1,174 @@
+// =============================================================================
+// 40_STATE.SCAR
+// Hlavná riadiaca sluèka bota - poskladá všetky komponenty dokopy.
+//
+// Priorita akcií v každom "tiku":
+//   1. Sunk repair (núdzové, ak sme potopení)
+//   2. Island check (bezpeènos, cechovné ostrovy)
+//   3. Priebežná oprava lode (funguje aj za jazdy)
+//   4. H¾adaj a napadni cie¾ pod¾a Config.HuntPriority[1..3] (THuntCategory)
+//   5. Ak žiadny cie¾, over pohyb - ak loï stojí, choï preskúma inde
+//
+// Navigácia medzi výrezmi závisí od Config.NavMode:
+//   pnNPCHunt   › minimapa mmNpc, MinimapDotMove k NPC bodkám
+//   pnChestHunt › minimapa mmChest, MinimapDotMove k truhlièka bodkám
+//   pnTravel    › corner-run / LongRangeTravel, bez bodiek
+//
+// Závislosti: všetky predchádzajúce moduly (10-33)
+// =============================================================================
+
+
+function TryHuntCategory(cat: THuntCategory): boolean;
+begin
+  Result := false;
+  case cat of
+    hcNPC:
+      if EngageTarget(ttNPC) then
+      begin
+        LogInfo('TryHuntCategory: NPC napadnuté.');
+        Result := true;
+      end;
+    hcMonsters:
+      if EngageTarget(ttShipwreck) then
+      begin
+        LogInfo('TryHuntCategory: Monster/vrak napadnutý.');
+        Result := true;
+      end;
+    hcLoot:
+      begin
+        if CollectChest(ttChest) then
+        begin
+          LogInfo('TryHuntCategory: truhlièka zobraná.');
+          Result := true;
+        end
+        else if CollectGlitzy then
+        begin
+          LogInfo('TryHuntCategory: glitzy zobraný.');
+          Result := true;
+        end;
+      end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Preh¾adá všetky kategórie pod¾a Config.HuntPriority[1..3].
+// Vracia true, ak sa podarilo nieèo spracova.
+// -----------------------------------------------------------------------------
+
+function TryHuntAllCategories: boolean;
+var i: integer;
+begin
+  Result := false;
+  for i := 1 to 3 do
+  begin
+    if TryHuntCategory(Config.HuntPriority[i]) then
+    begin
+      Result := true;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Navigácia cez minimapu pod¾a Config.NavMode.
+// -----------------------------------------------------------------------------
+
+procedure NavigateByMode;
+begin
+  case Config.NavMode of
+    pnNPCHunt:
+      begin
+        EnsureMinimapMode(mmNpc);
+        MinimapDotMove(MM_DOT_COLOR_NPC);
+      end;
+    pnChestHunt:
+      begin
+        EnsureMinimapMode(mmChest);
+        MinimapDotMove(MM_DOT_COLOR_CHEST);
+      end;
+    // pnTravel: žiadna navigácia cez bodky, corner-run/LongRangeTravel sa
+    // rieši nižšie v MainTick keï loï stojí
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Skontroluje, èi bot dosiahol nastavený èasový limit behu.
+// -----------------------------------------------------------------------------
+
+function HasTimeLimitExpired: boolean;
+begin
+  Result := ElapsedHours >= Config.HoursToRun;
+end;
+
+// -----------------------------------------------------------------------------
+// Jeden "tik" hlavnej sluèky.
+// -----------------------------------------------------------------------------
+
+procedure MainTick;
+var
+  savedMapTheme: integer;
+  enteredBM: TBMEntry;
+begin
+  if HandleSunkRepair then
+  begin
+    LogInfo('MainTick: loï bola potopená, oprava vybavená.');
+    Wait(1000);
+    Exit;
+  end;
+
+  CheckAndClosePopups;
+
+  savedMapTheme := Position.MapTheme;
+  if TryEnterChestMap then
+  begin
+    RunChestMapLoop;
+    Position.MapTheme := savedMapTheme;
+    LogInfo('MainTick: MapTheme obnovená na pôvodnú (' + IntToStr(savedMapTheme) + ') po opustení truhlièkovej mapy.');
+    Exit;
+  end;
+
+  savedMapTheme := Position.MapTheme;
+  if TryEnterBonusMap(enteredBM) then
+  begin
+    RunBonusMapLoop(enteredBM);
+    Position.MapTheme := savedMapTheme;
+    LogInfo('MainTick: MapTheme obnovená na pôvodnú (' + IntToStr(savedMapTheme) + ') po opustení bonusovej mapy.');
+    Exit;
+  end;
+
+  IslandCheck;
+
+  if HandleForceRepair then
+  begin
+    LogInfo('MainTick: force-repair dokonceny, pokracujem v beznom cykle.');
+    Exit;
+  end;
+
+  HandleRepair;
+
+  NavigateByMode;
+
+  if TryHuntAllCategories then
+    Exit;
+
+  if not IsShipMovingFast then
+  begin
+    LogInfo('MainTick: loï stojí, žiadny cie¾ - LongRangeTravel.');
+    LongRangeTravel;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Hlavná nekoneèná sluèka bota.
+// -----------------------------------------------------------------------------
+
+procedure RunMainLoop;
+begin
+  LogInfo('=== Hlavná sluèka spustená (limit: ' + IntToStr(Config.HoursToRun) + ' hodín) ===');
+
+  repeat
+    MainTick;
+  until HasTimeLimitExpired;
+
+  LogInfo('=== Èasový limit dosiahnutý, bot sa ukonèuje ===');
+end;

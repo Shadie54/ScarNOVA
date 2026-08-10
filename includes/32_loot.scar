@@ -1,0 +1,298 @@
+// =============================================================================
+// 32_LOOT.SCAR
+// TruhliËky a glitzy na KLASICKOM mori - bitmapov· detekcia, funguje aj
+// s cudzÌmi loÔami/hr·Ëmi v z·bere. TruhliËkov· mapa (El Dorado) presunut·
+// do 33_el_dorado.scar.
+// =============================================================================
+
+const
+  CHEST_PICKUP_BUFFER_MS = 200;    // po zastavenÌ - nech sa truhliËka stihne zobraù
+  CHEST_DEDUP_DIST = 24;           // body bliûöie neû toto = t· ist· truhliËka
+  MAX_ROUTE_POINTS = 64;           // strop napl·novanej trasy v jednom kole
+                                    // (zdieæanÈ aj s 33_el_dorado.scar)
+
+// -----------------------------------------------------------------------------
+// Ako WaitUntilShipStops, ale odolnejöie voËi tomu, ûe loÔn· ikonka na
+// minimape mÙûe byù doËasne prekryt· inou ikonkou (napr. truhliËkou) tesne
+// pri cieli. Vyûaduje 2 nepretrûitÈ zhodnÈ vzorky na potvrdenie zastavenia,
+// alebo 2 nepretrûitÈ "zmiznutia" ako sign·l prÌchodu (prekrytie cieæom).
+//
+// Zdieæan· funkcia - pouûÌva ju aj RunChestMapLoop v 33_el_dorado.scar.
+//
+// DEBUG: podrobnÈ logovanie kazdej 250ms vzorky ostava zapnute ako "tichy
+// svedok" po anomalii z 21:00 session (rychle MATCH exit bez zjavneho
+// dovodu, odvtedy sa nezopakovalo). Ak sa do buducna nezopakuje, zvazit
+// zjednodusenie len na vypis dovodu ukoncenia (MATCH/MISS/TIMEOUT), bez
+// riadku pri kazdej vzorke.
+// -----------------------------------------------------------------------------
+
+function WaitUntilShipStopsNearChest(maxWaitMs: integer): boolean;
+var
+  x1, y1, x2, y2: integer;
+  found1, found2: boolean;
+  elapsed, missCount, matchCount: integer;
+begin
+  Result := false;
+  elapsed := 0;
+  missCount := 0;
+  matchCount := 0;
+
+  found1 := FindColor(x1, y1, Position.MMShipColor,
+                      Position.MiniMap.x1, Position.MiniMap.y1,
+                      Position.MiniMap.x2, Position.MiniMap.y2);
+  if not found1 then
+    missCount := missCount + 1;
+
+  while elapsed < maxWaitMs do
+  begin
+    Wait(250);
+    elapsed := elapsed + 250;
+
+    found2 := FindColor(x2, y2, Position.MMShipColor,
+                        Position.MiniMap.x1, Position.MiniMap.y1,
+                        Position.MiniMap.x2, Position.MiniMap.y2);
+
+    if found1 and found2 and (x1 = x2) and (y1 = y2) then
+    begin
+      matchCount := matchCount + 1;
+      if matchCount >= 2 then
+      begin
+        LogInfo('WaitUntilShipStopsNearChest: MATCH exit po ' + IntToStr(elapsed) + 'ms');
+        Result := true;
+        Exit;
+      end;
+    end
+    else
+      matchCount := 0;
+
+    if not found2 then
+    begin
+      missCount := missCount + 1;
+      if missCount >= 2 then
+      begin
+        LogInfo('WaitUntilShipStopsNearChest: MISS exit po ' + IntToStr(elapsed) + 'ms');
+        Result := true;
+        Exit;
+      end;
+    end
+    else
+      missCount := 0;
+
+    x1 := x2;
+    y1 := y2;
+    found1 := found2;
+  end;
+
+  LogInfo('WaitUntilShipStopsNearChest: TIMEOUT po ' + IntToStr(elapsed) + 'ms');
+end;
+
+// -----------------------------------------------------------------------------
+// Naskenuje v˝rez a PRID¡ vöetky n·jdenÈ truhliËky (naprieË variantmi)
+// do poæa xs/ys, s deduplik·ciou (zl˙ËenÌm priemerom) proti uû
+// zaznamenan˝m bodom - stabilizuje pozÌciu naprieË animaËn˝mi snÌmkami.
+// PouûÌva sa V›LU»NE na klasickom mori (FindClosestChest) - bitmapov·
+// detekcia, funguje aj s cudzÌmi loÔami/hr·Ëmi v z·bere.
+// -----------------------------------------------------------------------------
+
+function ScanAllChests(var xs, ys: TRoutePoints; startCnt: integer): integer;
+var
+  i, j, k, cnt: integer;
+  points: TPointArray;
+  px, py, diffX, diffY: integer;
+  isDup: boolean;
+begin
+  cnt := startCnt;
+
+  for i := 1 to TargetBitmapCount do
+  begin
+    if (TargetBitmaps[i].TargetType = ttChest) and
+       ((TargetBitmaps[i].MapTheme = 0) or (TargetBitmaps[i].MapTheme = Position.MapTheme)) and
+       (TargetBitmaps[i].Enabled) then
+    begin
+      if FindBitmapTolEx(points, TargetBitmaps[i].Bitmap,
+                         Position.SeaMap.x1, Position.SeaMap.y1,
+                         Position.SeaMap.x2, Position.SeaMap.y2,
+                         TargetBitmaps[i].Tolerance) then
+      begin
+        for j := 0 to Length(points) - 1 do
+        begin
+          px := Round(points[j].x) + TargetBitmaps[i].OffsetX;
+          py := Round(points[j].y) + TargetBitmaps[i].OffsetY;
+
+          if px < Position.SeaMap.x1 then px := Position.SeaMap.x1;
+          if px > Position.SeaMap.x2 then px := Position.SeaMap.x2;
+          if py < Position.SeaMap.y1 then py := Position.SeaMap.y1;
+          if py > Position.SeaMap.y2 then py := Position.SeaMap.y2;
+
+          isDup := false;
+          for k := 0 to cnt - 1 do
+          begin
+            diffX := px - xs[k];
+            if diffX < 0 then diffX := diffX * -1;
+            diffY := py - ys[k];
+            if diffY < 0 then diffY := diffY * -1;
+            if (diffX + diffY) < CHEST_DEDUP_DIST then
+            begin
+              xs[k] := (xs[k] + px) div 2;
+              ys[k] := (ys[k] + py) div 2;
+              isDup := true;
+              Break;
+            end;
+          end;
+
+          if (not isDup) and (cnt < MAX_ROUTE_POINTS) then
+          begin
+            xs[cnt] := px;
+            ys[cnt] := py;
+            cnt := cnt + 1;
+          end;
+        end;
+      end;
+    end;
+  end;
+
+  Result := cnt;
+end;
+
+// -----------------------------------------------------------------------------
+// Naskenuje vöetky truhliËky vo v˝reze a vr·ti s˙radnice NAJBLIéäEJ k
+// aktu·lnej pozÌcii lode (aproximovanej stredom v˝rezu). PouûÌva sa na
+// KLASICKOM mori - rieöi zbytoËnÈ prebiehanie k Ôalekej truhliËke len
+// preto, ûe by ju jednoduchÈ "prv· n·jden·" zachytilo skÙr.
+// -----------------------------------------------------------------------------
+
+function FindClosestChest(var clickX, clickY: integer): boolean;
+var
+  xs, ys: TRoutePoints;
+  cnt, i, centerX, centerY, bestIdx, bestDist, dist, diffX, diffY: integer;
+begin
+  Result := false;
+
+  cnt := ScanAllChests(xs, ys, 0);
+  if cnt = 0 then
+    Exit;
+
+  centerX := (Position.SeaMap.x1 + Position.SeaMap.x2) div 2;
+  centerY := (Position.SeaMap.y1 + Position.SeaMap.y2) div 2;
+
+  bestDist := 999999;
+  bestIdx := 0;
+
+  for i := 0 to cnt - 1 do
+  begin
+    diffX := xs[i] - centerX;
+    if diffX < 0 then diffX := diffX * -1;
+    diffY := ys[i] - centerY;
+    if diffY < 0 then diffY := diffY * -1;
+    dist := diffX + diffY;
+
+    if dist < bestDist then
+    begin
+      bestDist := dist;
+      bestIdx := i;
+    end;
+  end;
+
+  clickX := xs[bestIdx];
+  clickY := ys[bestIdx];
+  Result := true;
+end;
+
+// -----------------------------------------------------------------------------
+// Zbiera truhliËku na klasickom mori - vyberie NAJBLIéäIU k lodi (nie len
+// prv˙ n·jden˙) a klikne priamo na jej pozÌciu. Max 3 r˝chle pokusy v
+// jednom volanÌ - ak truhliËka po kliku st·le existuje na tom istom mieste
+// (napr. klik omylom trafil prÌöeru pod Úou), sk˙s znova, potom sa vzdaj.
+// -----------------------------------------------------------------------------
+
+function CollectChest(targetType: TTargetType): boolean;
+var
+  targetX, targetY: integer;
+  stopped: boolean;
+  attempt: integer;
+begin
+  Result := false;
+
+  if not FindClosestChest(targetX, targetY) then
+    Exit;
+
+  LogInfo('CollectChest: najbliûöia truhliËka [' + IntToStr(targetX) + ',' + IntToStr(targetY) + ']');
+
+  BreakCameraTracking;
+  Wait(100);
+
+  if not FindClosestChest(targetX, targetY) then
+  begin
+    LogWarn('CollectChest: truhliËka zmizla po zastavenÌ kamery.');
+    Exit;
+  end;
+
+  for attempt := 1 to 3 do
+  begin
+    ClickAt(targetX, targetY);
+    RandomWait(Config.Timing.RandomWait);
+    Wait(600);
+    stopped := WaitUntilShipStopsNearChest(6000);
+    if stopped then
+      Wait(CHEST_PICKUP_BUFFER_MS);
+
+    if not FindClosestChest(targetX, targetY) then
+    begin
+      LogInfo('CollectChest: truhliËka zobran· (pokus ' + IntToStr(attempt) + ').');
+      Center;
+      IslandCheck;
+      Result := true;
+      Exit;
+    end;
+
+    LogWarn('CollectChest: truhliËka st·le na mieste po pokuse ' + IntToStr(attempt) +
+            '/3 - sk˙öam znova.');
+  end;
+
+  LogWarn('CollectChest: vzd·vam sa po 3 ne˙speön˝ch pokusoch.');
+  Center;
+  IslandCheck;
+end;
+
+// -----------------------------------------------------------------------------
+// Zbiera glitzy (potopen· loÔ s pokladom, statick˝ cieæ na klasickom mori) -
+// klikne priamo na jej pozÌciu. Rovnak˝ mechanizmus ako CollectChest,
+// vr·tane Ëakania na zastavenie (rieöi zacyklenie pri viacer˝ch cieæoch
+// naraz - bez neho by ÔalöÌ tik prepÌsal kurz skÙr, neû loÔ dorazÌ).
+// -----------------------------------------------------------------------------
+
+function CollectGlitzy: boolean;
+var
+  targetX, targetY: integer;
+  stopped: boolean;
+  dummyMobile: boolean;
+  dummyAmmo: integer;
+begin
+  Result := false;
+
+  if not FindTarget(ttGlitzy, targetX, targetY, dummyMobile, dummyAmmo) then
+    Exit;
+
+  LogInfo('CollectGlitzy: glitzy n·jden˝ [' + IntToStr(targetX) + ',' + IntToStr(targetY) + ']');
+
+  BreakCameraTracking;
+  Wait(100);
+
+  if not FindTarget(ttGlitzy, targetX, targetY, dummyMobile, dummyAmmo) then
+  begin
+    LogWarn('CollectGlitzy: glitzy zmizol po zastavenÌ kamery.');
+    Exit;
+  end;
+
+  ClickAt(targetX, targetY);
+  RandomWait(Config.Timing.RandomWait);
+  Wait(600);
+  stopped := WaitUntilShipStopsNearChest(6000);
+  if stopped then
+    Wait(CHEST_PICKUP_BUFFER_MS);
+
+  Center;
+  IslandCheck;
+
+  Result := true;
+end;

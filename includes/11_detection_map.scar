@@ -1,0 +1,192 @@
+// =============================================================================
+// 11_DETECTION_MAP.SCAR
+// Detekcia OBSAHU aktu·lnej mapy: farba vody, mapov· tÈma, cechovn˝ ostrov.
+// Na rozdiel od 10_detection_gui (statickÈ pozÌcie okien) sa tieto d·ta
+// menia pri prechode na in˙ mapu (ReinitializeForNewMap).
+// Z·vislosti: 00-05, 10 (Position.SeaMap, Position.MiniMap musia byù detekovanÈ)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Je na danom bode voda? Multi-sample mrieûka ako poistka proti odleskom/wake.
+// -----------------------------------------------------------------------------
+
+function IsWaterAtPoint(x, y: integer; theme: TMapTheme): boolean;
+var
+  dx, dy, sampleX, sampleY, c: integer;
+begin
+  Result := false;
+
+  for dx := -2 to 2 do
+    for dy := -2 to 2 do
+    begin
+      sampleX := x + dx * 8;
+      sampleY := y + dy * 8;
+      c := GetColor(sampleX, sampleY);
+      if SimilarColors(c, theme.WaterColor, theme.WaterTolerance) then
+      begin
+        Result := true;
+        Exit;
+      end;
+    end;
+end;
+
+// -----------------------------------------------------------------------------
+// MAPOV¡ T…MA - detekcia farby mora vzorkovanÌm pixelov
+// -----------------------------------------------------------------------------
+
+function DetectMapTheme: integer;
+var
+  centerX, centerY, sampleX, sampleY, i, j, c: integer;
+  scores: array[1..MAX_MAP_THEMES] of integer;
+  bestScore, bestTheme: integer;
+begin
+  Result := 0;
+  for i := 1 to MAX_MAP_THEMES do
+    scores[i] := 0;
+
+  RectCenter(Position.SeaMap, centerX, centerY);
+
+  // Vzorkuj 25 bodov v mrieûke 5x5 (rozstup 50px) okolo stredu seamap
+  for i := 0 to 4 do
+    for j := 0 to 4 do
+    begin
+      sampleX := centerX - 100 + i * 50;
+      sampleY := centerY - 100 + j * 50;
+      c := GetColor(sampleX, sampleY);
+
+      if SimilarColors(c, MapThemes[1].WaterColor, MapThemes[1].WaterTolerance) then
+        Inc(scores[1]);
+      if SimilarColors(c, MapThemes[2].WaterColor, MapThemes[2].WaterTolerance) then
+        Inc(scores[2]);
+      if SimilarColors(c, MapThemes[3].WaterColor, MapThemes[3].WaterTolerance) then
+        Inc(scores[3]);
+      if SimilarColors(c, MapThemes[4].WaterColor, MapThemes[4].WaterTolerance) then
+        Inc(scores[4]);
+    end;
+
+  bestScore := 0;
+  bestTheme := 0;
+  for i := 1 to MAX_MAP_THEMES do
+  begin
+    if scores[i] > bestScore then
+    begin
+      bestScore := scores[i];
+      bestTheme := i;
+    end;
+  end;
+
+  LogInfo('Map theme scores: modr·=' + IntToStr(scores[1]) +
+          ', zelen·=' + IntToStr(scores[2]) +
+          ', hned·=' + IntToStr(scores[3]) +
+          ', Atlantis=' + IntToStr(scores[4]));
+
+  if bestScore = 0 then
+  begin
+    LogWarn('éiadna mapov· tÈma nezÌskala z·sah - ned· sa urËiù.');
+    Result := 0;
+  end
+  else
+  begin
+    LogInfo('Detected map theme: ' + MapThemes[bestTheme].Name +
+            ' (score=' + IntToStr(bestScore) + '/25)');
+    Result := bestTheme;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// RESOLVE MAP THEME - buÔ auto-detect, alebo user override
+// -----------------------------------------------------------------------------
+
+function ResolveMapTheme: boolean;
+begin
+  Result := false;
+
+  if Config.MapTheme = MAP_THEME_AUTO then
+  begin
+    Position.MapTheme := DetectMapTheme;
+    if Position.MapTheme = 0 then
+    begin
+      LogError('Auto-detekcia mapy zlyhala. Nastav Config.MapTheme na 1, 2, alebo 3.');
+      Exit;
+    end;
+  end
+  else
+  begin
+    Position.MapTheme := Config.MapTheme;
+    LogInfo('Map theme manually set: ' + MapThemes[Position.MapTheme].Name);
+  end;
+
+  Result := true;
+end;
+
+// -----------------------------------------------------------------------------
+// Jednorazovo n·jde cechovn˝ ostrov na minimape (statick· pozÌcia, netreba
+// hæadaù opakovane poËas behu). Volaj raz z ReinitializeForNewMap.
+// -----------------------------------------------------------------------------
+
+function DetectGuildIsland: boolean;
+var
+  i, islandX, islandY: integer;
+begin
+  Result := false;
+  CachedIslandFound := false;
+
+  for i := 1 to IslandBitmapCount do
+  begin
+    if IslandBitmaps[i].MapTheme = Position.MapTheme then
+    begin
+      if FindBitmapTol(islandX, islandY, IslandBitmaps[i].Bitmap,
+                       Position.MiniMap.x1, Position.MiniMap.y1,
+                       Position.MiniMap.x2, Position.MiniMap.y2,
+                       IslandBitmaps[i].Tolerance) then
+      begin
+        CachedIslandX := islandX;
+        CachedIslandY := islandY;
+        CachedIslandFound := true;
+        LogInfo('DetectGuildIsland: cechovn˝ ostrov n·jden˝ [' +
+                IntToStr(islandX) + ',' + IntToStr(islandY) + ']');
+        Result := true;
+        Exit;
+      end;
+    end;
+  end;
+
+  LogWarn('DetectGuildIsland: cechovn˝ ostrov sa na minimape nenaöiel.');
+end;
+
+// -----------------------------------------------------------------------------
+// Detekcia cechovn˝ch ostrovov na minimape - vracia smer nebezpeËenstva.
+// -----------------------------------------------------------------------------
+
+function DetectGuildIslandDirection(shipX, shipY: integer; 
+                                    var direction: TDangerDirection): boolean;
+var
+  dx, dy: integer;
+begin
+  Result := false;
+  direction := ddNone;
+
+  if not CachedIslandFound then
+    Exit;
+
+  dx := CachedIslandX - shipX;
+  dy := CachedIslandY - shipY;
+
+  if (Abs(dx) <= ISLAND_DANGER_RADIUS_X) and (Abs(dy) <= ISLAND_DANGER_RADIUS_Y) then
+  begin
+    if Abs(dx) >= Abs(dy) then
+    begin
+      if dx > 0 then direction := ddRight
+      else direction := ddLeft;
+    end
+    else
+    begin
+      if dy > 0 then direction := ddDown
+      else direction := ddUp;
+    end;
+
+    LogWarn('Island danger! dx=' + IntToStr(dx) + ', dy=' + IntToStr(dy) + 
+            ', smer nebezpeËenstva=' + IntToStr(Ord(direction)));
+    Result := true;
+  end;
+end;

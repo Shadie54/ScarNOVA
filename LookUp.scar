@@ -1,0 +1,136 @@
+program FindBitmapMultiTest;
+
+// =============================================================================
+// Testovací skript - pre KAŽDÚ bitmapu nájde VŠETKY výskyty na obrazovke
+// (nie len prvý), a postupne presunie myš na každý z nich.
+// Vhodné na testovanie v "skicári" s mnohými inštanciami ved¾a seba.
+//
+// Pridávanie novej bitmapy = prida jeden riadok do SetupBitmaps.
+// =============================================================================
+
+type
+  TTestEntry = record
+    Name: string;
+    Bitmap: TSCARBitmap;
+    Tolerance: integer;
+  end;
+
+const
+  MAX_ENTRIES = 20;
+  STARTUP_DELAY = 250;   // pauza pred štartom v ms
+  MOVE_PAUSE = 800;       // pauza po presune myši na každý nájdený bod
+
+var
+  Entries: array[1..MAX_ENTRIES] of TTestEntry;
+  EntryCount: integer;
+
+// -----------------------------------------------------------------------------
+// Helper - pridá bitmapu do testovacieho zoznamu
+// -----------------------------------------------------------------------------
+procedure AddTest(name: string; bitmapStr: string; tolerance: integer);
+begin
+  if EntryCount >= MAX_ENTRIES then
+  begin
+    WriteLn('CHYBA: prekroèený MAX_ENTRIES limit!');
+    Exit;
+  end;
+
+  Inc(EntryCount);
+  Entries[EntryCount].Name := name;
+  Entries[EntryCount].Bitmap := TSCARBitmap.Create(bitmapStr);
+  Entries[EntryCount].Tolerance := tolerance;
+end;
+
+// =============================================================================
+// ¡¡¡ TU PRIDÁVAJ BITMAPY NA TEST ¡¡¡
+// =============================================================================
+procedure SetupBitmaps;
+begin
+  EntryCount := 0;
+
+  // AddTest('Nazov', 'base64string', tolerancia);
+  // Príklad:
+  // AddTest('Shipwreck_1', 'deNp...', 20);   
+            
+  
+                     
+  AddTest('1', 'deNrjYuBiuLZt4r19cyAkAh0GoZu7UAVRZYHo4' +
+    'f45vRVJge7WhUlBjpb6W+c2ezmY6WkqWRlrFyUHA2VD3K2cLfUm1WdOaczuqkh' +
+    'ZPaXmwIreKY05lkZa93ZNUVeUPrKs48mxpUC0c2FbQ35sRrRPpJ9jWqR3c254p' +
+    'I8d0AQgai2MMTfQaClOWNxX7mCh/+T4ck9bg96yWIhj5KXFts6uBzI2TK8z1VV' +
+    '7fnypmrz4/nmlN7f1L2jLVJKVKE3yzY/3c7Mxyo7xurZjZmmix+V1jUB0fEklk' +
+    'J0R7jKjIaU+J/Te/llAdG5ZMTICKgMx1rVc29YPRADz1KLM' ,25);
+    
+  AddTest('A', 'deNrjZmBi0FRRhCBFGQlk5GJtUl2anRDlb6KrC' +
+    'ZQFkhBkb2EIRCAtChL+XvbJsUEAgZMMtw==',20); 
+    
+  AddTest('B','deNpjY+BkUNdUlZBRVFZRAyIgQ1FBEVNETUsdL' +
+    'gJEQBE5LX05RTUgUlbXASJFFU1kEU0dQ6CIgqY2UBcuEYguXCIg69R1gOJAEQA' +
+    'iQhaQ' , 20);
+ 
+  
+    
+
+ end;   
+
+// =============================================================================
+// ^^^ KONIEC ZOZNAMU ^^^
+// =============================================================================
+
+procedure RunTests;
+var
+  i, j, totalFound: integer;
+  points: TPointArray;
+begin
+  for i := 1 to EntryCount do
+  begin
+    WriteLn('--- Testujem: ' + Entries[i].Name + 
+            ' (tolerancia ' + IntToStr(Entries[i].Tolerance) + ') ---');
+    WriteLn('  Rozmery bitmapy: ' + IntToStr(Entries[i].Bitmap.Width) + 
+            ' x ' + IntToStr(Entries[i].Bitmap.Height));
+
+    if FindBitmapTolEx(points, Entries[i].Bitmap, 0, 0, 1920, 1080, Entries[i].Tolerance)then
+    begin
+      totalFound := Length(points);
+      WriteLn('  NÁJDENÝCH VÝSKYTOV: ' + IntToStr(totalFound));
+
+      for j := 0 to totalFound - 1 do
+      begin
+        WriteLn('    [' + IntToStr(j+1) + '] x=' + IntToStr(points[j].x) + 
+                ', y=' + IntToStr(points[j].y));
+        MoveMouse(points[j].x, points[j].y);
+        Wait(MOVE_PAUSE);
+      end;
+    end
+    else
+    begin
+      WriteLn('  NENÁJDENÉ (0 výskytov).');
+    end;
+
+    WriteLn('');
+  end;
+end;
+
+procedure FreeBitmaps;
+var i: integer;
+begin
+  for i := 1 to EntryCount do
+    Entries[i].Bitmap.Free;
+end;
+
+begin
+  ClearDebug;
+  WriteLn('=== FindBitmapMultiTest ===');
+  WriteLn('Nájde VŠETKY výskyty každej bitmapy a postupne na ne presunie myš.');
+
+  SetupBitmaps;
+  WriteLn('Nastavených ' + IntToStr(EntryCount) + ' bitmáp na test.');
+  WriteLn('Štart o ' + IntToStr(STARTUP_DELAY div 1000) + 
+          ' sekúnd... prepni sa na skicár s testovacím obrázkom!');
+  Wait(STARTUP_DELAY);
+
+  RunTests;
+  FreeBitmaps;
+
+  WriteLn('Hotovo.');
+end.

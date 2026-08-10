@@ -1,0 +1,205 @@
+// =============================================================================
+// 21_SHIP_STATUS.SCAR
+// Detekcia, èi sa loï momentálne hýbe alebo stojí - porovnávaním pozície
+// lodnej ikonky na minimape v dvoch èasových bodoch.
+// Skutoèný pohyb (klikanie, navigácia) je v 20_movement.scar.
+// Závislosti: 00-05, 10_detection_gui (Position.MiniMap, Position.MMShipColor)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Zisti, èi sa loï momentálne hýbe (porovnaním pozície na minimape v dvoch
+// èasových bodoch, oddelených Config.Timing.CheckMoveWait).
+// -----------------------------------------------------------------------------
+
+function IsShipMoving: boolean;
+var
+  x1, y1, x2, y2: integer;
+  found1, found2: boolean;
+begin
+  found1 := FindColor(x1, y1, Position.MMShipColor,
+                      Position.MiniMap.x1, Position.MiniMap.y1,
+                      Position.MiniMap.x2, Position.MiniMap.y2);
+
+  Wait(Config.Timing.CheckMoveWait);
+
+  found2 := FindColor(x2, y2, Position.MMShipColor,
+                      Position.MiniMap.x1, Position.MiniMap.y1,
+                      Position.MiniMap.x2, Position.MiniMap.y2);
+
+  if (not found1) or (not found2) then
+  begin
+    Result := false;
+    Exit;
+  end;
+
+  Result := (x1 <> x2) or (y1 <> y2);
+end;
+
+// -----------------------------------------------------------------------------
+// Rýchla detekcia pohybu lode - rovnaký vzor ako na truhlièkovej mape
+// (WaitUntilShipStopsNearChest): vyžaduje 2 NEPRETRŽITÉ zhodné vzorky na
+// potvrdenie zastavenia, so stropom maxWaitMs. Nahrádza pomalú IsShipMoving
+// (1800ms na jednu vzorku) v MainTick - tu staèí 350ms odstup.
+// Vracia true, ak loï STOJÍ (zastavenie potvrdené alebo strop vypršal
+// bez zistenia pohybu); false, ak loï preukázate¾ne pláva.
+// -----------------------------------------------------------------------------
+
+function IsShipMovingFast: boolean;
+var
+  x1, y1, x2, y2: integer;
+  found1, found2: boolean;
+  elapsed, matchCount: integer;
+begin
+  Result := true;   // predpoklad "hýbe sa", kým sa nepotvrdí opak
+  elapsed := 0;
+  matchCount := 0;
+
+  found1 := FindColor(x1, y1, Position.MMShipColor,
+                      Position.MiniMap.x1, Position.MiniMap.y1,
+                      Position.MiniMap.x2, Position.MiniMap.y2);
+
+  if not found1 then
+  begin
+    Result := false;   // loï na minimape nenájdená - niè nevieme, nepredpokladaj pohyb
+    Exit;
+  end;
+
+  while elapsed < 1500 do
+  begin
+    Wait(350);
+    elapsed := elapsed + 350;
+
+    found2 := FindColor(x2, y2, Position.MMShipColor,
+                        Position.MiniMap.x1, Position.MiniMap.y1,
+                        Position.MiniMap.x2, Position.MiniMap.y2);
+
+    if found2 and (x1 = x2) and (y1 = y2) then
+    begin
+      matchCount := matchCount + 1;
+      if matchCount >= 2 then
+      begin
+        Result := false;   // 2 zhodné vzorky za sebou - loï stojí
+        Exit;
+      end;
+    end
+    else
+      matchCount := 0;
+
+    if not found2 then
+    begin
+      Result := false;   // loï zmizla z minimapy - traktuj ako "stojí" (poistka)
+      Exit;
+    end;
+
+    x1 := x2;
+    y1 := y2;
+  end;
+
+  // Strop vypršal bez potvrdeného zastavenia - loï sa reálne hýbe
+  Result := true;
+end;
+
+// -----------------------------------------------------------------------------
+// Rýchlejšia alternatíva IsShipMoving pre krátke vzdialenosti (napr. truhlièková
+// mapa) - kontroluje pozíciu v kratších intervaloch, kým sa loï nezastaví,
+// namiesto èakania na fixné dlhé okno.
+// -----------------------------------------------------------------------------
+
+function WaitUntilShipStops(maxWaitMs: integer): boolean;
+var
+  x1, y1, x2, y2: integer;
+  found1, found2: boolean;
+  elapsed: integer;
+begin
+  Result := false;
+  elapsed := 0;
+
+  found1 := FindColor(x1, y1, Position.MMShipColor,
+                      Position.MiniMap.x1, Position.MiniMap.y1,
+                      Position.MiniMap.x2, Position.MiniMap.y2);
+
+  while elapsed < maxWaitMs do
+  begin
+    Wait(200);
+    elapsed := elapsed + 200;
+
+    found2 := FindColor(x2, y2, Position.MMShipColor,
+                        Position.MiniMap.x1, Position.MiniMap.y1,
+                        Position.MiniMap.x2, Position.MiniMap.y2);
+
+    if found1 and found2 and (x1 = x2) and (y1 = y2) then
+    begin
+      Result := true;
+      Exit;
+    end;
+
+    x1 := x2;
+    y1 := y2;
+    found1 := found2;
+  end;
+end;
+
+function WaitUntilShipStopsQuick(maxWaitMs: integer): boolean;
+var
+  x1, y1, x2, y2: integer;
+  found1, found2: boolean;
+  elapsed: integer;
+begin
+  Result := false;
+  elapsed := 0;
+
+  found1 := FindColor(x1, y1, Position.MMShipColor,
+                      Position.MiniMap.x1, Position.MiniMap.y1,
+                      Position.MiniMap.x2, Position.MiniMap.y2);
+
+  while elapsed < maxWaitMs do
+  begin
+    Wait(150);
+    elapsed := elapsed + 150;
+
+    found2 := FindColor(x2, y2, Position.MMShipColor,
+                        Position.MiniMap.x1, Position.MiniMap.y1,
+                        Position.MiniMap.x2, Position.MiniMap.y2);
+
+    if found1 and found2 and (x1 = x2) and (y1 = y2) then
+    begin
+      Result := true;
+      Exit;
+    end;
+
+    x1 := x2;
+    y1 := y2;
+    found1 := found2;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Rychly, tesny test "stoji lod PRAVE TERAZ?" - 2 vzorky 200ms od seba,
+// NEZAVISLE od dlzky vonkajsej repeat iteracie (tá môže trvat 5-6s kvoli
+// hunt-scan cyklu). Rieši to, ze porovnanie pozicie medzi vzdialenymi
+// iteraciami sa takmer nikdy presne nezhodovalo (drobny jitter na minimape).
+// -----------------------------------------------------------------------------
+
+function IsShipStationaryQuick(var curX, curY: integer): boolean;
+var
+  x1, y1, x2, y2: integer;
+  found1, found2: boolean;
+begin
+  Result := false;
+
+  found1 := FindColor(x1, y1, Position.MMShipColor,
+                      Position.MiniMap.x1, Position.MiniMap.y1,
+                      Position.MiniMap.x2, Position.MiniMap.y2);
+  Wait(200);
+  found2 := FindColor(x2, y2, Position.MMShipColor,
+                      Position.MiniMap.x1, Position.MiniMap.y1,
+                      Position.MiniMap.x2, Position.MiniMap.y2);
+
+  if found2 then
+  begin
+    curX := x2;
+    curY := y2;
+  end;
+
+  Result := found1 and found2 and (x1 = x2) and (y1 = y2);
+end;

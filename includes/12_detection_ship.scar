@@ -1,0 +1,63 @@
+// =============================================================================
+// 12_DETECTION_SHIP.SCAR
+// Runtime kontrola stavu lode - HP a Voodoo bar.
+// PouûÌva bin·rne vyhæad·vanie na presnÈ % namiesto pevn˝ch checkpointov.
+// Z·vislosti: 00-05, 10_detection_gui (Position.HpBar/VoodooBar musia byù detekovanÈ)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Je na danej x-s˙radnici eöte "fill" farba (norm·lna alebo kritick·)?
+// -----------------------------------------------------------------------------
+function IsBarFillAtX(bar: TSBStatusBar; x: integer): boolean;
+var c: integer;
+begin
+  c := GetColor(x, bar.y);
+  Result := SimilarColors(c, bar.ColorNormal, BAR_COLOR_TOLERANCE) or
+            SimilarColors(c, bar.ColorCritical, BAR_COLOR_TOLERANCE);
+end;
+// -----------------------------------------------------------------------------
+// Bin·rne vyhæad·vanie hranice fill/empty - vr·ti presnÈ % (0-100).
+// Predpoklad: bar je monotÛnny (fill vûdy zæava, empty vûdy sprava).
+// -----------------------------------------------------------------------------
+function GetBarPercent(bar: TSBStatusBar): integer;
+var
+  low, high, mid, lastFillX: integer;
+begin
+  low := bar.x1;
+  high := bar.x2;
+  lastFillX := bar.x1 - 1;  // predpoklad: 0%, ak sa nen·jde ûiadny fill
+  while low <= high do
+  begin
+    mid := (low + high) div 2;
+    if IsBarFillAtX(bar, mid) then
+    begin
+      lastFillX := mid;
+      low := mid + 1;    // sk˙s eöte viac vpravo
+    end
+    else
+      high := mid - 1;   // choÔ viac væavo
+  end;
+  if lastFillX < bar.x1 then
+    Result := 0
+  else
+    Result := Round(((lastFillX - bar.x1) / (bar.x2 - bar.x1)) * 100);
+end;
+// -----------------------------------------------------------------------------
+// PresnÈ % HP lode.
+// -----------------------------------------------------------------------------
+function GetShipHpPercent: integer;
+begin
+  Result := GetBarPercent(Position.HpBar);
+end;
+// -----------------------------------------------------------------------------
+// PresnÈ % Voodoo ötÌtu.
+// -----------------------------------------------------------------------------
+function GetVoodooPercent: integer;
+begin
+  Result := GetBarPercent(Position.VoodooBar);
+end;
+// -----------------------------------------------------------------------------
+// POZN¡MKA (reötrukturaliz·cia): pÙvodn· funkcia NeedsRepair (viazan· na
+// m‡tvy Config.RepairThreshold) bola z tohto s˙boru odstr·nen· pri presune -
+// zmazanie Ëak· na samostatnÈ potvrdenie, viÔ TODO.
+// -----------------------------------------------------------------------------

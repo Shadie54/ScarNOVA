@@ -1,0 +1,170 @@
+// =============================================================================
+// 01_CONSTANTS.SCAR
+// Konötanty - hodnoty, ktorÈ sa poËas behu nemenia.
+// Z·vislosti: ûiadne.
+// =============================================================================
+
+const
+  // ---------------------------------------------------------------------------
+  // Verzia bota
+  // ---------------------------------------------------------------------------
+  BOT_VERSION = '1.0';
+  BOT_NAME = 'SCAR NOVA'; 
+  SAFETY_CHECK_INTERVAL = 60000;  
+
+  // ---------------------------------------------------------------------------
+  // Rozmery obrazovky pre celoobrazovkovÈ vyhæad·vanie
+  // ---------------------------------------------------------------------------
+  SCREEN_WIDTH = 1920;
+  SCREEN_HEIGHT = 1080;
+
+  // ---------------------------------------------------------------------------
+  // Limity polÌ
+  // ---------------------------------------------------------------------------
+  MAX_MAP_THEMES = 4;      // modrÈ, zelenÈ, hnedÈ
+  MAX_TARGETS = 32;        // max poËet typov cieæov v poli    
+  MAX_ISLAND_BITMAPS = 20;            
+  MAX_TARGET_BITMAPS = 60;
+
+  // ---------------------------------------------------------------------------
+  // Log levels
+  // ---------------------------------------------------------------------------
+  LOG_INFO = 'INFO';
+  LOG_WARN = 'WARN';
+  LOG_ERROR = 'ERROR';
+
+  // ---------------------------------------------------------------------------
+  // äpeci·lne hodnoty
+  // ---------------------------------------------------------------------------
+  MAP_THEME_AUTO = 0;      // Config.MapTheme = 0 znamen· auto-detekcia    
+  
+  BAR_CHECKPOINT_25 = 25;
+  BAR_CHECKPOINT_50 = 50;
+  BAR_CHECKPOINT_75 = 75;
+  BAR_CHECKPOINT_100 = 100;
+  BAR_COLOR_TOLERANCE = 15;    
+  
+  // Vrecko pre harp˙ny (vraky) - kratöÌ dostrel, ale sprite vraku je v‰ËöÌ,
+  // preto potrebuje v‰Ëöiu vn˙torn˙ hranicu, nech sa nehæad· vo vlastnej grafike
+  HARPOON_POCKET_INNER_X = 30;
+  HARPOON_POCKET_OFFSET_X = 250;
+  HARPOON_POCKET_INNER_Y = 18;
+  HARPOON_POCKET_OFFSET_Y = 220;
+
+  // Vrecko pre del· (NPC) - pÙvodnÈ hodnoty, zatiaæ bez nahl·senÈho problÈmu
+  CANNON_POCKET_INNER_X = 30;
+  CANNON_POCKET_OFFSET_X = 350;
+  CANNON_POCKET_INNER_Y = 18;
+  CANNON_POCKET_OFFSET_Y = 320;
+  
+  ISLAND_DANGER_RADIUS_X = 20;   // TODO: doladiù podæa re·lneho dostrelu
+  ISLAND_DANGER_RADIUS_Y = 15;   // TODO: doladiù podæa re·lneho dostrelu 
+  
+  CHESTMAP_COUNTDOWN_MIN_MS = 9000;  // ak countdown skonËÌ skÙr ako 9s, bolo to preruöenie 
+  CHESTMAP_COUNTDOWN_DURATION_MS = 10000;  // fixn· dÂûka countdownu
+  CHESTMAP_TELEPORT_PAUSE_MS = 1500;       // dodatoËn· pauza na teleport/naËÌtanie 
+  
+  POPUP_CLOSE_MAX_ATTEMPTS = 5;      // max. koæko popup okien zavrieù za sebou v jednej kontrole
+  LOGIN_RECONNECT_TIMEOUT_MS = 30000; // ako dlho Ëakaù na znovupripojenie po kliku na relogin     
+  
+  MAX_MOBILE_VARIANTS = 10;
+
+  TARGET_RING_COLOR = 579310;
+  TARGET_RING_TOLERANCE = 60;
+  TARGET_RING_SEARCH_RADIUS = 450;
+  TARGET_RING_MIN_POINTS = 100;
+  TARGET_RING_MAX_POINTS = 500;
+
+  MOBILE_FOLLOW_DIST = 400;
+  
+  MOBILE_NUDGE_DISTANCE = 285;      // vzdialenosù klikacieho bodu od lode v smere cieæa
+  MOBILE_NUDGE_INTERVAL_MS = 600;   // r˝chla, Ëast· korekcia smeru
+  MOBILE_DIRECTION_DEADZONE = 60;   // px okolo osi, kde sa smer povaûuje za "zarovnan˝" (neklik· sa tam)             
+  
+  MOBILE_NUDGE_REPEAT = 2;   // koæko klikov t˝m ist˝m smerom pred prepoËtom - testuj 1/2/3
+  MOBILE_NUDGE_STEP_WAIT = 250;   // kr·tka pauza medzi opakovan˝mi klikmi (nie plnÈ zastavenie) 
+  MOBILE_MEASURE_AGREE_DIST = 100;
+  MOBILE_CHASE_RADIUS = 80;         
+  MOBILE_SAME_DIRECTION_LIMIT = 5; 
+  
+  OWN_ACTION_IGNORE_MS = 1000;      // cooldown do 1s po naöej vlastnej akcii = naöa vina, ignoruj
+  MOBILE_COOLDOWN_RETRY_LIMIT = 2;  // koæko r˝chlych re-nudge pokusov v poslednom smere               
+  
+  CRYSTAL_VUUR_ICON_OFFSET_X = -100;
+  CRYSTAL_VUUR_ICON_OFFSET_Y = 20;
+  
+  MAX_AMMO_VARIANTS = 10;
+
+  // Virtual-key kÛdy pre kl·vesy 1-9 (ötandardnÈ Windows VK kÛdy)
+  VK_KEY_1 = 49;
+  VK_KEY_2 = 50;
+  VK_KEY_3 = 51;
+  VK_KEY_4 = 52;
+  VK_KEY_5 = 53;
+  VK_KEY_6 = 54;
+  VK_KEY_7 = 55;
+  VK_KEY_8 = 56;
+  VK_KEY_9 = 57; 
+  VK_KEY_0 = 48; 
+  
+  MM_DOT_COLOR_CHEST = 16711935;
+  MM_DOT_COLOR_GLITZY = 65502;
+  MM_DOT_COLOR_NPC = 39423;
+  MM_DOT_COLOR_ENEMY_PLAYER = 3583;
+  MM_DOT_TOLERANCE = 20; 
+  
+
+ MM_MODE_ICON_MARGIN_LEFT = 60;   // stÂpec ikoniek væavo od minimapy
+ MM_MODE_ICON_MARGIN = 10;        // mal· rezerva na ostatn˝ch stran·ch       
+ 
+ // ---------------------------------------------------------------------------
+  // Ovladanie zoom posuvnika (truhlickova mapa)
+  // ---------------------------------------------------------------------------
+  ZOOM_OVERSHOOT = 300;          // rezerva nad realnou dlzkou trate pri kalibracii
+  ZOOM_DRAG_STEPS = 15;          // pocet mikro-krokov pocas tahania (Flash slider potrebuje plynuly drag)
+  ZOOM_DRAG_STEP_WAIT_MS = 25;   // zakladna pauza medzi mikro-krokmi
+  ZOOM_FIND_TOLERANCE = 15;      // tolerancia FindBitmapTol pre handle
+
+  // ---------------------------------------------------------------------------
+  // Farebna detekcia truhliciek na truhlickovej mape (nie-voda = kandidat)
+  // ---------------------------------------------------------------------------
+  CHESTMAP_GRID_STEP = 6;
+  CHESTMAP_CLUSTER_SPLIT_DIST = 10;
+  CHESTMAP_MIN_CLUSTER_POINTS = 5;
+  CHESTMAP_MAX_CLUSTER_POINTS = 40;
+    
+  ///// BOARDING   
+  BOARDING_FLASH_IGNORE_MS = 1200;
+  BOARDING_ICON_OFFSET_X1 = -18;   // z˙ûen· oblasù hæadania okolo n·jdenej ikonky
+  BOARDING_ICON_OFFSET_Y1 = -17;
+  BOARDING_ICON_OFFSET_X2 = 22;
+  BOARDING_ICON_OFFSET_Y2 = 23;  
+  
+  // ---------------------------------------------------------------------------
+  // Oblasù "loÔ potopen·" okna - centrovan˝ popup, fixn· veækosù UI prvku.
+  // VyjadrenÈ ako odsadenie od stredu obrazovky (nie absol˙tne s˙radnice),
+  // aby zostalo spr·vne aj pri zmene SCREEN_WIDTH/SCREEN_HEIGHT (inÈ
+  // rozlÌöenie = in· plocha mora navÙkol, ale UI okno je rovnako veækÈ
+  // a st·le centrovanÈ).
+  // ---------------------------------------------------------------------------
+  SUNK_WINDOW_MARGIN_X = 261;   // (1920 div 2) - 698
+  SUNK_WINDOW_MARGIN_Y = 168;   // (1080 div 2) - 372
+  
+  MAX_DYN_ITEMS = 60;           // strop poloûiek v jednom dynamickom zozname
+   DYN_ITEM_HEIGHT = 25;         // v˝öka jednÈho riadku
+   DYN_LIST_TOP = 10;            // horn˝ okraj prvÈho riadku v ScrollBoxe
+   DYN_LIST_LEFT = 10;           // æav˝ okraj checkboxu
+
+  // ---------------------------------------------------------------------------
+  // BonusovÈ mapy (zverokruhovÈ - Virgo, Capricornus, atd.)
+  // ---------------------------------------------------------------------------
+  BONUSMAP_COUNTDOWN_DURATION_MS = 15000;   // fixn· dÂûka countdownu pri vstupe (15s)
+  BONUSMAP_COUNTDOWN_MIN_MS = 13000;        // ak countdown skonËÌ skÙr, bolo to preruöenie
+  BONUSMAP_TELEPORT_PAUSE_MS = 2000;        // dodatoËn· pauza na teleport/naËÌtanie
+  BONUSMAP_ZOOM_LEVEL = 100;                // max priblÌûenie (rovnakÈ ako El Dorado)
+
+  BONUSMAP_DISTANCE_CHECK_INTERVAL_MS = 1000; // ako Ëasto prekontrolovaù vzdialenosù od NPC
+  BONUSMAP_DISTANCE_SAFETY_MARGIN_PX = 10;    // rezerva okolo hranice dostrelu (px na minimape)
+
+  MAX_QUICKBELT_ENTRIES = 10;               // max poËet BM v Quickbelt zozname (sloty 0-9)   
+  BONUSMAP_MOVE_PIXEL_DISTANCE = 250;   // vzdialenosù klikacieho bodu od stredu seamap pri ˙stupovom pohybe (analog nemeckÈho pixeldistance=120-140, upravenÈ na n·ö seamap priestor)

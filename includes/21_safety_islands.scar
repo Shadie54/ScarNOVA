@@ -1,0 +1,63 @@
+// =============================================================================
+// 22_SAFETY_ISLANDS.SCAR
+// Vyhýbanie cechovným ostrovom (nebezpeèné, aktívne strie¾ajú).
+// Bežné ostrovy sú neškodné a netreba sa im vyhýba.
+// Závislosti: 00-05, 11_detection_map (DetectGuildIslandDirection), 20_movement (Drive, Center)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Klikne na minimapu SMEROVANE - do kvadrantu OPAÈNÉHO od nebezpeèenstva.
+// -----------------------------------------------------------------------------
+
+procedure EscapeInDirection(direction: TDangerDirection);
+var
+  mx, my: integer;
+  mmCenterX, mmCenterY, mmHalfW, mmHalfH: integer;
+begin
+  mmCenterX := (Position.MiniMap.x1 + Position.MiniMap.x2) div 2;
+  mmCenterY := (Position.MiniMap.y1 + Position.MiniMap.y2) div 2;
+  mmHalfW := (Position.MiniMap.x2 - Position.MiniMap.x1) div 2;
+  mmHalfH := (Position.MiniMap.y2 - Position.MiniMap.y1) div 2;
+
+  case direction of
+    ddLeft:  begin mx := mmCenterX + Random(mmHalfW - 10) + 5; my := mmCenterY; end;  // ostrov v¾avo -> choï vpravo
+    ddRight: begin mx := mmCenterX - Random(mmHalfW - 10) - 5; my := mmCenterY; end;  // ostrov vpravo -> choï v¾avo
+    ddUp:    begin mx := mmCenterX; my := mmCenterY + Random(mmHalfH - 10) + 5; end;  // ostrov hore -> choï dole
+    ddDown:  begin mx := mmCenterX; my := mmCenterY - Random(mmHalfH - 10) - 5; end;  // ostrov dole -> choï hore
+  else
+    begin mx := mmCenterX; my := mmCenterY; end;
+  end;
+
+  ClickAt(mx, my);
+  RandomWait(50);
+end;
+
+// -----------------------------------------------------------------------------
+// Hlavná kontrola - volaj pravidelne z hlavnej sluèky.
+// Ak je loï blízko cechovného ostrova, uhne SMEROVANE preè od neho.
+// -----------------------------------------------------------------------------
+
+procedure IslandCheck;
+var
+  shipX, shipY: integer;
+  direction: TDangerDirection;
+begin
+  if not Config.AvoidIslands then
+    Exit;
+
+  if not FindColor(shipX, shipY, Position.MMShipColor,
+                   Position.MiniMap.x1, Position.MiniMap.y1,
+                   Position.MiniMap.x2, Position.MiniMap.y2) then
+    Exit;  // loï nenájdená na minimape, niè nerob
+
+  if DetectGuildIslandDirection(shipX, shipY, direction) then
+  begin
+  LogWarn('KRITICKÉ: Loï blízko ostrova! Smerovaný únik.');
+  PressVKey(Config.Keys.AbortAttack);  // E - preruš útok priamo
+  EscapeInDirection(direction);
+  Drive;
+  Center;
+  Wait(1000);
+  IslandCheck;
+  end;
+end;

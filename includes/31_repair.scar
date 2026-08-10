@@ -1,0 +1,211 @@
+// =============================================================================
+// 31_REPAIR.SCAR
+// Runtime detekcia a riadenie opravy lode.
+// Oprava funguje aj za jazdy - ûiadne pres˙vanie do rohu mapy netreba.
+// Z·vislosti: 00-05, 10, 11 (Position.RepButton, NeedsRepair musia fungovaù)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// MÙûe loÔ moment·lne zaËaù opravu? (ikonka svieti, s alebo bez overlay)
+// -----------------------------------------------------------------------------
+
+function CanStartRepair: boolean;
+var x, y: integer;
+begin
+  Result := FindBitmapTol(x, y, Bmp_UI_CanRepair_Clean,
+                          Position.RepButton.x1, Position.RepButton.y1,
+                          Position.RepButton.x2, Position.RepButton.y2, 20)
+         or FindBitmapTol(x, y, Bmp_UI_CanRepair_Overlay,
+                          Position.RepButton.x1, Position.RepButton.y1,
+                          Position.RepButton.x2, Position.RepButton.y2, 20);
+end;
+
+// -----------------------------------------------------------------------------
+// Prebieha moment·lne oprava?
+// -----------------------------------------------------------------------------
+
+function IsRepairing: boolean;
+var x, y: integer;
+begin
+  Result := FindBitmapTol(x, y, Bmp_UI_Repairing,
+                          Position.RepButton.x1, Position.RepButton.y1,
+                          Position.RepButton.x2, Position.RepButton.y2, 20);
+end;
+
+// -----------------------------------------------------------------------------
+// Mala je oprava momentalne ziaduca podla novej konfiguracie? Nahradza
+// stary NeedsRepair (11_detection_ship.scar) - ten teraz sluzi len na
+// tvrdy ForceAtPercent stop, toto rozhoduje o DOBROVOLNEJ oprave.
+// -----------------------------------------------------------------------------
+function ShouldTryRepair: boolean;
+begin
+  if Config.Repair.WhileWorking then
+    Result := true
+  else
+    Result := GetShipHpPercent < Config.Repair.TryBelowPercent;
+end;
+
+// -----------------------------------------------------------------------------
+// Hlavna repair kontrola - volaj pravidelne z hlavnej slucky. Dobrovolna
+// oprava (nie force-stop) - nezavisi od pohybu/boja, oprava funguje aj
+// za jazdy.
+// -----------------------------------------------------------------------------
+procedure HandleRepair;
+begin
+  if not ShouldTryRepair then
+    Exit;
+
+  if IsRepairing then
+    Exit;
+
+  if CanStartRepair then
+  begin
+    PressVKey(Config.Keys.Repair);
+    RandomWait(50);
+    LogInfo('Repair spusten˝ (HP: ' + IntToStr(GetShipHpPercent) + '%)');
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Kontrola a rieöenie "loÔ potopen·" okna - klikne na zvolen˙ opravu.
+// Vracia true, ak bolo okno n·jdenÈ a spracovanÈ.
+// -----------------------------------------------------------------------------
+
+function HandleSunkRepair: boolean;
+var
+  foundStandard, foundEmergency: boolean;
+  sx, sy, ex, ey: integer;
+  wx1, wy1, wx2, wy2: integer;
+begin
+  Result := false;
+
+  wx1 := (SCREEN_WIDTH div 2) - SUNK_WINDOW_MARGIN_X;
+  wy1 := (SCREEN_HEIGHT div 2) - SUNK_WINDOW_MARGIN_Y;
+  wx2 := (SCREEN_WIDTH div 2) + SUNK_WINDOW_MARGIN_X;
+  wy2 := (SCREEN_HEIGHT div 2) + SUNK_WINDOW_MARGIN_Y;
+
+  foundStandard := FindBitmapTol(sx, sy, Bmp_SunkWindow_Standard, wx1, wy1, wx2, wy2, 25);
+  foundEmergency := FindBitmapTol(ex, ey, Bmp_SunkWindow_Emergency, wx1, wy1, wx2, wy2, 25);
+
+  if (foundStandard or foundEmergency) and (Config.Repair.AutoReviveDelaySec > 0) then
+  begin
+    LogInfo('HandleSunkRepair: cakam ' + IntToStr(Config.Repair.AutoReviveDelaySec) + 's pred revive.');
+    Wait(Config.Repair.AutoReviveDelaySec * 1000);
+  end;
+
+  // Ani jedna sa nenaöla - buÔ loÔ nie je potopen·, alebo obe skrytÈ
+  // (hover na jednej okno nezakryje druhÈ ˙plne - toto je nepravdepodobnÈ).
+  if (not foundStandard) and (not foundEmergency) then
+    Exit;
+
+  // N·jden· len JEDNA z dvoch - druh· je pravdepodobne pod hoverom kurzora.
+  // Uhni myöou preË a sk˙s znova n·jsù t˙ ch˝baj˙cu.
+  if foundStandard and (not foundEmergency) then
+  begin
+    MoveMouseAway;
+    Wait(100);
+    foundEmergency := FindBitmapTol(ex, ey, Bmp_SunkWindow_Emergency, wx1, wy1, wx2, wy2, 25);
+  end
+  else if foundEmergency and (not foundStandard) then
+  begin
+    MoveMouseAway;
+    Wait(100);
+    foundStandard := FindBitmapTol(sx, sy, Bmp_SunkWindow_Standard, wx1, wy1, wx2, wy2, 25);
+  end;
+
+  // Teraz klikni podæa preferovanej voæby (Config.Repair.UseEmergencyRevive),
+  // s fallbackom na druh˙, ak preferovan· nie je dostupn·.
+  if not Config.Repair.UseEmergencyRevive then
+  begin
+    if foundStandard then
+    begin
+      ClickAt(sx, sy);
+      LogInfo('LoÔ potopen· - zvolen· Standard Repairs (10%).');
+      Result := true;
+      Exit;
+    end;
+    if foundEmergency then
+    begin
+      ClickAt(ex, ey);
+      LogWarn('LoÔ potopen· - Standard nedostupn˝, fallback na Emergency Repairs (50%).');
+      Result := true;
+      Exit;
+    end;
+  end
+  else
+  begin
+    if foundEmergency then
+    begin
+      ClickAt(ex, ey);
+      LogInfo('LoÔ potopen· - zvolen· Emergency Repairs (50%).');
+      Result := true;
+      Exit;
+    end;
+    if foundStandard then
+    begin
+      ClickAt(sx, sy);
+      LogWarn('LoÔ potopen· - Emergency nedostupn˝, fallback na Standard Repairs (10%).');
+      Result := true;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Forward deklar·cia - StopAttack je definovan· aû v 30_combat.scar, ktor˝ sa
+// naËÌta neskÙr. HandleForceRepair ju potrebuje volaù uû tu (reötrukturaliz·cia,
+// overenÈ funkËn˝m testom ForwardTest).
+// -----------------------------------------------------------------------------
+procedure StopAttack; forward;
+
+// -----------------------------------------------------------------------------
+// Tvrdy "force stop" - HP kleslo pod ForceAtPercent. Zastavi aktivny utok
+// (ak prebieha), unikne z dosahu ciela nahodnym Drive, a caka na opravu.
+// Vracia true, ak bol force-stop aktivovany (volajuci by mal Exit z ticku).
+// Presunut· z 30_combat.scar - tematicky patrÌ k repair logike.
+// -----------------------------------------------------------------------------
+function HandleForceRepair: boolean;
+begin
+  Result := false;
+
+  if GetShipHpPercent >= Config.Repair.ForceAtPercent then
+    Exit;
+
+  // Lod uz moze byt fyzicky potopena (HP=0%, ina obrazovka/okno) - v tom
+  // pripade sa NEDA unikat (Drive zlyha, nie je kam plavat), rieöi sa to
+  // vylucne cez HandleSunkRepair.
+  if HandleSunkRepair then
+  begin
+    LogInfo('HandleForceRepair: lod bola potopena, oprava vybavena cez HandleSunkRepair.');
+    Result := true;
+    Exit;
+  end;
+
+  LogWarn('HandleForceRepair: HP ' + IntToStr(GetShipHpPercent) + '% pod ForceAtPercent (' +
+          IntToStr(Config.Repair.ForceAtPercent) + '%) - nutny stop a unik.');
+
+  StopAttack;
+  Wait(200);
+  Drive;
+  Wait(500);
+  Center;
+
+  repeat
+    // Lod sa mohla potopit AZ POCAS tohto cakania (napr. pri neuspesnom
+    // uniku) - over to v kazdej iteracii, inak sa slucka zacykli navzdy,
+    // lebo HandleRepair na potopenu loD nema ziadny ucinok.
+    if HandleSunkRepair then
+    begin
+      LogInfo('HandleForceRepair: lod sa potopila pocas cakania, oprava vybavena.');
+      Result := true;
+      Exit;
+    end;
+
+    HandleRepair;
+    Wait(500);
+  until GetShipHpPercent >= Config.Repair.ForceAtPercent + 15;
+
+  LogInfo('HandleForceRepair: HP obnovene na ' + IntToStr(GetShipHpPercent) + '%, pokracujem.');
+  Result := true;
+end;
+
