@@ -74,6 +74,7 @@ type
    TTargetBitmap = record
     TargetType: TTargetType;
     VariantName: string;
+    EventName: string;
     MapTheme: integer;
     Bitmap: TSCARBitmap;
     Tolerance: integer;
@@ -141,6 +142,24 @@ type
     MinDistPixels: integer;
     MaxDistPixels: integer;
   end;
+
+  // ==========================================================================
+  // QUICKBELT SLOTY (0-9) - všeobecný systém: munícia, harpúny, itemy, BM
+  // ==========================================================================
+  TQuickbeltCategory = (qcAmmo, qcHarpoon, qcUseOnOthers,
+                        qcUseOnSelf, qcMisc, qcBonusMap);
+
+  // Jeden slot Quickbeltu - kategória + identifikátor vybranej položky.
+  // ItemIdentifier = '' znamená "nevyužitý slot".
+  TQuickbeltSlot = record
+    Category: TQuickbeltCategory;
+    ItemIdentifier: string;
+  end;
+
+  TQuickbeltSetup = record
+    // Slots[1..9] = klávesy 1-9, Slots[10] = klávesa 0 (ako v hre)
+    Slots: array[1..10] of TQuickbeltSlot;
+  end;
   
   // =============================================================================
   // KONFIGURÁCIA (sub-recordy pre TBotConfig)
@@ -200,6 +219,8 @@ type
 
     // Bonusové mapy
     BM: TQuickbeltConfig;        // NOVÉ
+    // Quickbelt (munícia, harpúny, itemy, BM - sloty 0-9)
+    QB: TQuickbeltSetup;
 
     // Sub-nastavenia
     Keys: TKeyBindings;

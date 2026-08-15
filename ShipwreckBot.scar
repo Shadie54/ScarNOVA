@@ -15,6 +15,7 @@ program ScarNova;
 {$I includes\03_utils.scar}
 {$I includes\04_config.scar}
 {$I includes\05_bitmaps.scar}
+{$I includes\quickbelt_items.scar}
 {$I includes\06_configform.scar}
 {$I includes\07_settings.scar}
 {$I includes\10_detection_gui.scar}
@@ -120,7 +121,8 @@ begin
   // LoadBitmaps PRED ShowConfigForm — formulár èerpá master list variantov
   // priamo z TargetBitmaps (naplnených v LoadBitmaps), nie zo samostatného
   // pevného zoznamu.
-  LoadBitmaps;
+  LoadBitmaps;          
+  LoadQuickbeltItems
   ConfigureMobileTargets;
   ConfigureAmmoVariants;
 

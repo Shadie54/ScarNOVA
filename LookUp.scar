@@ -54,19 +54,30 @@ begin
             
   
                      
-  AddTest('1', 'deNrjYuBiuLZt4r19cyAkAh0GoZu7UAVRZYHo4' +
-    'f45vRVJge7WhUlBjpb6W+c2ezmY6WkqWRlrFyUHA2VD3K2cLfUm1WdOaczuqkh' +
-    'ZPaXmwIreKY05lkZa93ZNUVeUPrKs48mxpUC0c2FbQ35sRrRPpJ9jWqR3c254p' +
-    'I8d0AQgai2MMTfQaClOWNxX7mCh/+T4ck9bg96yWIhj5KXFts6uBzI2TK8z1VV' +
-    '7fnypmrz4/nmlN7f1L2jLVJKVKE3yzY/3c7Mxyo7xurZjZmmix+V1jUB0fEklk' +
-    'J0R7jKjIaU+J/Te/llAdG5ZMTICKgMx1rVc29YPRADz1KLM' ,25);
+  AddTest('1', 'deNoTZWBjkE8JnHLgoVdbO5BhUZ7fs/N6+pyVy' +
+    'umhCimBQKSWERHcO1ExJdCyPL9v962seWsNCpJ0c+M8mpvq1h8vXbYTWTsQRUy' +
+    'cPv3Q09Llu+Onzk+asbh6zWEgghgVNWnW9INPOrZdat18DkgWL91RAtaet2gLX' +
+    'DsQubc0Z85bU7ZiT/nKfUATHOqqINqBbnBtqI2aNDO8f7JVZUHxkh0Fi7fAdSE' +
+    'jBWzIoCAVwlBKCTQsSG7edCZh2nys2rGaljFvTc789ZETZ0RNnFG6bFf71kvAA' +
+    'CFGOwQlz1hStnJv/YYTdeuO5yzY4NxQAzQTAAFjmtM=',100);
     
-  AddTest('A', 'deNrjZmBi0FRRhCBFGQlk5GJtUl2anRDlb6KrC' +
-    'ZQFkhBkb2EIRCAtChL+XvbJsUEAgZMMtw==',20); 
+  AddTest('A', 'deNqTYGBjmH7ouVNNhXKSv0qyv3KyvxIYqaYE1' +
+    '6w5XLx4u1KSPxBF9U/v2HZZIclfMck/sLN3zrE3gV39mlmxhgVp4f3Tph58EtY' +
+    '/DWiOY3WFUiJIvWIySCUQQcwpWrwdqBeIIsDmQKXSwooWbwMa1br5XPfOG2Ur9' +
+    'vbuuhnaNzVvwQaIORBlimAHqKQE5y7YkD1vLdycnPkb5BL95RP9ZROBRkV4tba' +
+    'F9031bm3Xzo7v3XUrqGsCyOWJCKSY6K8Ac5tCsj/EHPkkf6AhcKSRFQNnuzY0z' +
+    'Dz60q6qHBgyiokoSAHCALtNAewGkJYEmCGZ0Y0bT6fOWhkxYUb8tAVtWy8WLNq' +
+    'qkBSoCHMGsjnySEgObg4YqaVHAQ0pX7Gvfv3JihX746bM08tNBioAAG7dpPg=',100); 
     
-  AddTest('B','deNpjY+BkUNdUlZBRVFZRAyIgQ1FBEVNETUsdL' +
-    'gJEQBE5LX05RTUgUlbXASJFFU1kEU0dQ6CIgqY2UBcuEYguXCIg69R1gOJAEQA' +
-    'iQhaQ' , 20);
+  AddTest('Shipwreck_A','deNrjYOBgmJgdAUd7u7KBaHppMhABGUCRVHcXS' +
+    'w1DCPLSMSzw9UIWASIgd++0aqB6CBuOgHpBhkyrRhaEiAPNAUqhiQMRVvUQ84F' +
+    'acIkDAHZWRGY=', 25);  
+  AddTest('Shipwreck_B','deNpjZ2BnCDI1gaAoR8uyxIyJbdPXLjsG4rq4J' +
+    'wdGQQQh4hARiCAEgQQD3L0cbYAoyNMSgpZOWwoRgQvmJcYCBS1NDIEiQPVALhx' +
+    'BlMEFIeoB1FEyXA==', 25); 
+  AddTest('Shipwreck_C','deNrjZGBncNdR7EmJOLa67f/zrSB0eAoELViwQ' +
+    'EdCIkhDEyILUgAWv7moGoiSbTSBUhBZEIr0gogDdQENhEhBZSO94LICHAImsnI' +
+    'Q5G6gs7U2uTHKBYiAuoBSijwgWQgJFITLAg0ECgIRUAsQSfBwQMSBCADkBEqL', 25);
  
   
     
