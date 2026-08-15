@@ -67,6 +67,22 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
+// Uloží Config.QB (nie UI kontrolky!) do INI sekcie. Formát per slot:
+// Cat1=0-5 (Ord TQuickbeltCategory), Item1=identifikator (moze byt '').
+// Rovnaký dôvod èítania z Config.QB namiesto UI ako pri SaveBMConfig -
+// Config.QB je naplnený v ShowConfigForm pred FreeForm.
+// -----------------------------------------------------------------------------
+procedure SaveQBConfig(section, path: string);
+var i: integer;
+begin
+  for i := 1 to 10 do
+  begin
+    WriteINI(section, 'Cat' + IntToStr(i), IntToStr(Ord(Config.QB.Slots[i].Category)), path);
+    WriteINI(section, 'Item' + IntToStr(i), Config.QB.Slots[i].ItemIdentifier, path);
+  end;
+end;
+
+// -----------------------------------------------------------------------------
 // Naèíta obsah jedného dynamického zoznamu z INI sekcie a vytvorí
 // zodpovedajúce UI riadky (checkbox + label + remove tlaèidlo).
 // OnRemoveClick = per-záložkový handler (rovnaký ako pri DynListAddItem).
@@ -236,6 +252,81 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
+// Naèíta Config.QB z INI a nastaví zodpovedajúce UI comboboxy (kategória +
+// položka per slot). Mení TComboBox.ItemIndex, preto beží cez ThreadSafeCall
+// (rovnaký dôvod ako LoadBMList - inak deadlock).
+// -----------------------------------------------------------------------------
+procedure LoadQBConfig(section, path: string);
+var
+  i, catOrd, catIdx, c, itemIdx, j: integer;
+  identifier: string;
+  cat: TQuickbeltCategory;
+  found: boolean;
+begin
+  for i := 1 to 10 do
+  begin
+    catOrd := StrToIntDef(ReadINI(section, 'Cat' + IntToStr(i), path), -1);
+    identifier := ReadINI(section, 'Item' + IntToStr(i), path);
+
+    if (catOrd < 0) or (identifier = '') then
+      Continue;
+
+    cat := TQuickbeltCategory(catOrd);
+
+    // Nájdi index kategórie v QBCategoryOrder (1-based, 0 = "Nevyuzite")
+    catIdx := 0;
+    for c := 1 to QB_CATEGORY_COUNT do
+    begin
+      if QBCategoryOrder[c] = cat then
+      begin
+        catIdx := c;
+        Break;
+      end;
+    end;
+    if catIdx = 0 then
+      Continue;
+
+    ConfigForm.QuickbeltUI.CmbCategory[i].ItemIndex := catIdx;
+    QBRowRefresh(i);
+
+    // Nájdi meno položky pod¾a identifikátora, over ešte že existuje
+    found := false;
+    for j := 1 to QuickbeltItemCount do
+    begin
+      if (QuickbeltItems[j].Category = cat) and (QuickbeltItems[j].Identifier = identifier) then
+      begin
+        found := true;
+        Break;
+      end;
+    end;
+
+    if not found then
+    begin
+      LogWarn('LoadQBConfig: identifikator "' + identifier + '" nie je v master liste (zastaraly zaznam?) - preskakujem.');
+      Continue;
+    end;
+
+    itemIdx := ConfigForm.QuickbeltUI.CmbItem[i].Items.IndexOf(QuickbeltItems[j].Name);
+    if itemIdx >= 0 then
+      ConfigForm.QuickbeltUI.CmbItem[i].ItemIndex := itemIdx;
+  end;
+
+  LogInfo('LoadQBConfig [' + section + ']: nacitane.');
+end;
+
+procedure LoadQBConfig_Wrapper;
+begin
+  LoadQBConfig('Quickbelt', SettingsFilePath);
+end;
+
+procedure LoadQBConfig_SafeCall;
+var v: TVariantArray;
+begin
+  SetLength(v, 0);
+  ThreadSafeCall('LoadQBConfig_Wrapper', v);
+end;
+
+// -----------------------------------------------------------------------------
 // Predvyplní formulár uloženými hodnotami zo settings.ini, ak existuje.
 // -----------------------------------------------------------------------------
 procedure ApplySettingsToForm;
@@ -290,6 +381,9 @@ begin
   ConfigForm.edtMaxDist.Text := ReadINI('BonusMaps', 'MaxDistPixels', path);
   LoadBMList_SafeCall;
 
+  // Quickbelt
+  LoadQBConfig_SafeCall;
+
   LogInfo('ApplySettingsToForm: nastavenia nacitane z ' + path);
 end;
 
@@ -330,6 +424,9 @@ begin
   WriteINI('BonusMaps', 'MinDistPixels', IntToStr(Config.BM.MinDistPixels), path);
   WriteINI('BonusMaps', 'MaxDistPixels', IntToStr(Config.BM.MaxDistPixels), path);
   SaveBMConfig('BonusMapsList', path);
+
+  // Quickbelt
+  SaveQBConfig('Quickbelt', path);
 
   LogInfo('SaveSettingsFromConfig: nastavenia ulozene do ' + path);
 end;

@@ -1,0 +1,67 @@
+// =============================================================================
+// Neutral = shoot with Marauder or Rift ammo 
+// =============================================================================
+AddTargetBitmap (ttNPC, 'Elden_Hitch','Civil War: Call of Booty', 0,
+    'deNoTYWBlmHn4uX1DrXxGGBzFTV/Yv+cunDvlw' +
+    'GPfrl4gQzEzomrt4eyFGxQywhTAUvTRC1RfvupA4bKdEL0KmeEk6Y2dtgCoPm/' +
+    'xltzFm4GCWQs2ODTUQo2CKJi+ECgI52YtWA9UBmGr5cZFTJqZu2hz2txVHm3tA' +
+    'AHcfpA=', 75, -30, -30); 
+AddTargetBitmap (ttNPC, 'Elric Fletcher','Civil War: Call of Booty', 0,                //superadmirál
+    'deNrtwQEBAAAIAiA3+f9bDugC0DQHAAAAAAAAw' +
+    'DNXYTDM', 100, 70, -40);
+ 
+// =============================================================================
+// Vikings = shoot with Marauder ammo 
+// =============================================================================
+  
+  AddTargetBitmap (ttNPC, 'Rollo_The_Mighty','Civil War: Call of Booty', 0,
+    'deNqTYGBjmH7ouVNNhXKSv0qyv3KyvxIYqaYE1' +
+    '6w5XLx4u1KSPxBF9U/v2HZZIclfMck/sLN3zrE3gV39mlmxhgVp4f3Tph58EtY' +
+    '/DWiOY3WFUiJIvWIySCUQQcwpWrwdqBeIIsDmQKXSwooWbwMa1br5XPfOG2Ur9' +
+    'vbuuhnaNzVvwQaIORBlimAHqKQE5y7YkD1vLdycnPkb5BL95RP9ZROBRkV4tba' +
+    'F9031bm3Xzo7v3XUrqGsCyOWJCKSY6K8Ac5tCsj/EHPkkf6AhcKSRFQNnuzY0z' +
+    'Dz60q6qHBgyiokoSAHCALtNAewGkJYEmCGZ0Y0bT6fOWhkxYUb8tAVtWy8WLNq' +
+    'qkBSoCHMGsjnySEgObg4YqaVHAQ0pX7Gvfv3JihX746bM08tNBioAAG7dpPg=',
+     100, -30, -30);
+  
+  AddTargetBitmap (ttNPC, 'Oleg_the_Stout','Civil War: Call of Booty', 0, 
+    'deNoTZWBjkE8JnHLgoVdbO5BhUZ7fs/N6+pyVy' +
+    'umhCimBQKSWERHcO1ExJdCyPL9v962seWsNCpJ0c+M8mpvq1h8vXbYTWTsQRUy' +
+    'cPv3Q09Llu+Onzk+asbh6zWEgghgVNWnW9INPOrZdat18DkgWL91RAtaet2gLX' +
+    'DsQubc0Z85bU7ZiT/nKfUATHOqqINqBbnBtqI2aNDO8f7JVZUHxkh0Fi7fAdSE' +
+    'jBWzIoCAVwlBKCTQsSG7edCZh2nys2rGaljFvTc789ZETZ0RNnFG6bFf71kvAA' +
+    'CFGOwQlz1hStnJv/YYTdeuO5yzY4NxQAzQTAAFjmtM=', 100, 40, -50);   
+    
+  AddTargetBitmap (ttNPC, 'Gunhild_The_Wise','Civil War: Call of Booty', 0,              //admirál
+    'deNrtwQEBAAAIAiA3+f9bDugC0DQHAAAAAAAAw' +
+    'DNXYTDM', 100, 40, -50);  
+  AddTargetBitmap (ttNPC, 'Birger_The_Sneak','Civil War: Call of Booty', 0,              //superAdmirál
+    'deNrtwQEBAAAIAiA3+f9bDugC0DQHAAAAAAAAw' +
+    'DNXYTDM', 100, 40, -50);
+  AddTargetBitmap (ttNPC, 'Randi_the_Comely','Civil War: Call of Booty', 0,               //ponorka
+    'deNoTZWBhCJ0wdcbhFw4NNQppIYbFmRWrD3Rsv' +
+    '+II5KaHAFHk5FnTDz+3rCpRSA9VzAg1Lc/t2307fNIMIBuIWracR9YORHa1Va1' +
+    'bLtSsO2pWkQ/UHjF55pQDj6yqSyHaPVpbph18gkc7EPl0dE7e/7BgyXbN/ASb2' +
+    'rLunTfq1p9InrU0b/FmoPrZR1+iac+cvx6oXT4tBIKAJsRMnZs1f33CjMVAB3i' +
+    '0tRUt21Gxan/y7OWWVUUps5aHT5wO0Z69cD0AYzp2WA==', 100, 70, -40);      
+    
+// =============================================================================
+// Pirates = shoot with Rift ammo 
+// ============================================================================= 
+    
+  AddTargetBitmap (ttNPC, 'Orval_Morris','Civil War: Call of Booty', 0, 
+    'deNrtwQEBAAAIAiA3+f9bDugC0DQHAAAAAAAAw' +
+    'DNXYTDM', 100, 70, -40);
+  AddTargetBitmap (ttNPC, 'Wilmot_Compton','Civil War: Call of Booty', 0, 
+    'deNrtwQEBAAAIAiA3+f9bDugC0DQHAAAAAAAAw' +
+    'DNXYTDM', 100, 70, -40);
+  
+  AddTargetBitmap (ttNPC, 'Robson_Tenney','Civil War: Call of Booty', 0,                  //admirál
+    'deNrtwQEBAAAIAiA3+f9bDugC0DQHAAAAAAAAw' +
+    'DNXYTDM', 100, 70, -40);       
+  AddTargetBitmap (ttNPC, 'Deathshead_Destroyer','Civil War: Call of Booty', 0,           //superAdmirál
+    'deNrtwQEBAAAIAiA3+f9bDugC0DQHAAAAAAAAw' +
+    'DNXYTDM', 100, 70, -40);  
+  AddTargetBitmap (ttNPC, 'Jocosa_Thorne','Civil War: Call of Booty', 0,                  //ponorka
+    'deNrtwQEBAAAIAiA3+f9bDugC0DQHAAAAAAAAw' +
+    'DNXYTDM', 100, 70, -40);

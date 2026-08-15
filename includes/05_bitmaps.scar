@@ -271,7 +271,7 @@ end;
 // -----------------------------------------------------------------------------
 // Helper - pridá target bitmapu do zoznamu
 // -----------------------------------------------------------------------------
-procedure AddTargetBitmap(targetType: TTargetType; variantName: string; mapTheme: integer; 
+procedure AddTargetBitmap(targetType: TTargetType; variantName: string; eventName: string; mapTheme: integer; 
                           bitmapStr: string; tolerance, offsetX, offsetY: integer);
 begin
   if TargetBitmapCount >= MAX_TARGET_BITMAPS then
@@ -279,10 +279,10 @@ begin
     LogError('Prekroèený MAX_TARGET_BITMAPS limit!');
     Exit;
   end;
-
   Inc(TargetBitmapCount);
   TargetBitmaps[TargetBitmapCount].TargetType := targetType;
   TargetBitmaps[TargetBitmapCount].VariantName := variantName;
+  TargetBitmaps[TargetBitmapCount].EventName := eventName;
   TargetBitmaps[TargetBitmapCount].MapTheme := mapTheme;
   TargetBitmaps[TargetBitmapCount].Bitmap := TSCARBitmap.Create(bitmapStr);
   TargetBitmaps[TargetBitmapCount].Tolerance := tolerance;
@@ -304,54 +304,57 @@ begin
   
   // Truhlièky - modrá voda (klasická mapa aj truhlièková mapa) 
   
-  AddTargetBitmap(ttGlitzy, 'Glitzy_Wreck', 0, 
+  AddTargetBitmap(ttGlitzy, 'Glitzy_Wreck','', 0, 
     'deNpjY2BlWFkSBETvllVHOWoCUU9xxJS2YiDKT' +
     'vRPCLBvq0oFkk6mOkAEFFw7rwfItdSRAMoCRSBqgFy4GgkBDggXiAAv7x5r', 25, 20, -5); // glitzie potopenej lode 
-  AddTargetBitmap(ttGlitzy, 'Deep_Sea_Glitzy', 4, 
+  AddTargetBitmap(ttGlitzy, 'Deep_Sea_Glitzy','', 4, 
     'deNrjYGBjkC2fq7TwLgRJusaKSMkAkZCEBJAEc' +
     'oGyEIQsDpGCIyCXV1gMLg5UDCSBpgEZ7HzCEHGIIXBZBk5+uCEQBRAEVA8AH0s' +
     'gGA==', 20, 20, -10); // Atlantis glitzie 
-  AddTargetBitmap(ttGlitzy, 'Deep_Sea_Glitzy', 4, 
+  AddTargetBitmap(ttGlitzy, 'Deep_Sea_Glitzy','', 4, 
     'deNrjYGBjUKhdqrr6NRxJuyeISUpDEJANREAFE' +
     'AQWlAIjhCwEwcRBCKSlbhmQVF3zBsiAiwPZEHEICVGJqR0AfCckag==', 20, 20, -10); // Atlantis glitzie
     
-  AddTargetBitmap(ttChest, 'Chest_Classic', 0, 
+  AddTargetBitmap(ttChest, 'Chest_Classic','', 0, 
     'deNpjZmBnCA3wAiIJMAAyzA0NgYzizGQIAygCZ' +
     'CMzgCSEAVQAFAQA4LEPow==' , 25, 15, 0);       
-  AddTargetBitmap(ttChest,'Chest_Classic', 0, 
+  AddTargetBitmap(ttChest,'Chest_Classic','', 0, 
     'deNpjZmBn8He1ByJLHUUJAQ44Izs2Csgw0VAGM' +
     'rLD/SVEBPw93bMTk4EMIAlhmOjoAAUBybYO1Q==', 25, 15, 0);       
-  AddTargetBitmap(ttChest,'Chest_Classic', 0, 
+  AddTargetBitmap(ttChest,'Chest_Classic','', 0, 
     'deNpjZmBn8LIxjPW1N1SQkBMWgDAU5aSLc5NtD' +
     'HSAjIhAdyAbzmBgYACSEBETQx0vVycA0sYPOA==' , 25, 15, 0);        
-  AddTargetBitmap(ttChest,'Chest_Classic', 0, 
+  AddTargetBitmap(ttChest,'Chest_Classic','', 0, 
     'deNpjZmBnCPVzByIJEQEgAjLM9XWAjOLMZAgDK' +
     'AJkqyko+ro6FacmMzAwAEkgAopABAHM2w7T' , 25, 15, 0);         
     
-  AddTargetBitmap(ttChest,'Chest_Classic', 0, 
+  AddTargetBitmap(ttChest,'Chest_Classic','', 0, 
     'deNpjZmBnsLeyBCIBEQlFeU1DI0tFJWUgA4SUl' +
     'IFciAiEYWhgqKllKCGmyMHDYWnjxMEiAGQAAE8cCZQ=', 25, -15, 0);        
-  AddTargetBitmap(ttChest,'Chest_Classic', 0, 
+  AddTargetBitmap(ttChest,'Chest_Classic','', 0, 
     'deNpjZmBnsLeyBCIBEQlFeU1DI0tFJWUgA4SUl' +
     'IFciAiEYWhgqKllKCGmyMHDYWnjxMEiAGQAAE8cCZQ=',25 , -15, 0);        
-  AddTargetBitmap(ttChest,'Chest_Classic', 0, 
+  AddTargetBitmap(ttChest,'Chest_Classic','', 0, 
     'deNpjZmBn0NMyBCIBAWFpMUUgQ1FFDcgAIiADI' +
     'oXGAEoxMDA42ThxsAgAdQEAIAwIiQ==', 25, -15, 0);          
-  AddTargetBitmap(ttChest,'Chest_Classic', 0, 
+  AddTargetBitmap(ttChest,'Chest_Classic','', 0, 
     'deNpjZmBn0NMzASIODg5pcTkgQ1FeGcgAIiADI' +
     'gVkaGoaApGalhqQlBBXZGBhsLRw4uAQEBYTBgAbEwhu' , 25, -15, 0);
   
-  AddTargetBitmap(ttChest,'Chest_Atlantis_Classic', 4,
+  AddTargetBitmap(ttChest,'Chest_Atlantis_Classic','', 4,
     'deNrjYGBlMLAyNba3NHe1AyIgA4KAgshcCAKKW' +
     'Hk74UIQXZgoOtYVE5WWRwAAtpkeaQ==', 12, 15, 140);        
-  AddTargetBitmap(ttChest,'Chest_Atlantis_Event', 4, 
+  AddTargetBitmap(ttChest,'Chest_Atlantis_Event','', 4, 
     'deNpjZ2BhMDTRx0QWthZkI0tbCwD13xJK',12 , 15, 140);        
-           
-      
-  AddTargetBitmap(ttChest,'Chest_Event', 0, 'deNrjYGBheLNYDYi+b9IEoi87dOAIIgJB/08bQ' +
-    'hBQ/P9xQwQ6jYSQxJ+v14GLAwBvFjzj', 25, 5, 8);    //event
-  
-  AddTargetBitmap(ttShipwreck,'Shipwreck_normal', 3,    
+              
+  AddTargetBitmap(ttChest,'Chest_Event','', 0, 'deNrjYGBheLNYDYi+b9IEoi87dOAIIgJB/08bQ' +
+    'hBQ/P9xQwQ6jYSQxJ+v14GLAwBvFjzj', 25, 5, 8);    //event 
+    
+  AddTargetBitmap(ttChest, 'Chest_Lion','', 0,
+    'deNrjYmBjEODRBCIOZMShCEeYsgIYiDayhhgII' +
+    'QsATKkPfQ==' , 15, 0, -5);
+    
+  AddTargetBitmap(ttShipwreck,'Shipwreck_normal','', 3,    
     'deNqTZuBiCMvOsQ/w8oiLi69oii6pdQry17HU0' +
     'bHQCskqCMku1DLX1DRTB6LA9Myw3CItMw0tUzVNE9WQrLyQzFwNI2W3yPDgzBx' +
     'rLycgCsrIcgz0mXHwaU7H1Ek7b7WtOj5174PWlUe842L1rXWT6zr6t12zD/TRs' +
@@ -369,9 +372,9 @@ begin
     'IOchv2r6HVTPXq2pLqGqBUGAy2MAAL6CIGhgBw9AnISm9qT+ve3ZcWb2Zo4Ua0' +
     'CiIgTrSUYUVSVWt+uaaIBN0pDQNFZKq2mJL6sAGigORX0JiUmWrg687kK2iJQF' +
     'EAIdxKH8=', 
-    125,  10,  -30);  // hnedá  
+    100,  10,  -30);  // hnedá  
     
-  AddTargetBitmap(ttShipwreck,'Shipwreck_normal', 3,    
+  AddTargetBitmap(ttShipwreck,'Shipwreck_normal','', 3,    
     'deNotke1PUmEYxv3aP5BwDjq3OBw4nHNQKluap' +
     'c5EEJFpvgDn8KZYLWeovAgpSkrlAhXwlcwciZq11otppS4N62trla1W2ZatbP0' +
     'R3Qfa7g/3/Tx7ftd1X48g40CGkjVeDM6oLdZz/ZGBhWRffM3o6pXID+F5OS19I' +
@@ -388,9 +391,9 @@ begin
     'GXH5O4FCZxC1KxxfOM7MOWFMqHkIGBVjGFyk9sdJ/n/mY2Nse19Z3R+YvPHxNY' +
     'efK6l63LKEi9d1kuB6PMvZbXVcAgB5hXQVxaTrug8TiJiUOH+3RB59lmR8knQH' +
     'PMfDc4Zpw==', 
-    125,  10,  -30);  // hnedá
+    100,  10,  -30);  // hnedá
     
-  AddTargetBitmap(ttShipwreck,'Shipwreck_normal', 2,    
+  AddTargetBitmap(ttShipwreck,'Shipwreck_normal','', 2,    
     'deNpVkvtPUmEYx/u5f6GNcyB16XSt5g8tm+UPt' +
     'mVba4vL4aIi5DmHcwgQFVGRqxckL6EiCKZkIEgyQFTUVFTKctLNzPmDa2XOfum' +
     'P6DlYa23fvXue932fz3N53wvnzp9j0zUoVQ0rIzAoMYeSsEEKMSMw6JxLgy1iK' +
@@ -407,9 +410,9 @@ begin
     'OvfZN7pe47BBwMjHbE3hujry40KFs4HXdWp+pYPRzaOr7frEAjHedUuP/wKyh9' +
     'n4YwLK8RChfl0DbgoyQegfXH/0dQ8vHtv6osmkCoz6Fm5mznxm8Jrupk0M4Eco' +
     'cJkNMbeQmrmtJ7LwrkAbI++yqckCM5F6rm/Aaj1bko=', 
-    125,  10,  -30);  // zelená
+    100,  10,  -30);  // zelená
     
-  AddTargetBitmap(ttShipwreck,'Shipwreck_normal', 1,    
+  AddTargetBitmap(ttShipwreck,'Shipwreck_normal','', 1,    
     'deNqTZuBiCMvOsQ/w8oiLi69oii6pdQry17HU0' +
     'bHQCskqCMku1DLX1DRTB6LA9Myw3CItMw0tUzVNE9WQrLyQzFwNI2W3yPDgzBx' +
     'rLycgCsrIcgz0mXHwaU7H1Ek7b7WtOj5174PWlUe842L1rXWT6zr6t12zD/TRs' +
@@ -427,47 +430,47 @@ begin
     'IOchv2r6HVTPXq2pLqGqBUGAy2MAAL6CIGhgBw9AnISm9qT+ve3ZcWb2Zo4Ua0' +
     'CiIgTrSUYUVSVWt+uaaIBN0pDQNFZKq2mJL6sAGigORX0JiUmWrg687kK2iJQF' +
     'EAIdxKH8=', 
-    125,  10,  -30);  // modrá
+    100,  10,  -30);  // modrá
     
-  AddTargetBitmap(ttShipwreck,'Shipwreck_lousy_leftovers', 0,  
+  AddTargetBitmap(ttShipwreck,'Shipwreck_lousy_leftovers','', 0,  
     'deNrjYOBgUBPnBiJFEQ40pCzKoSkBRUA2EEHEJ' +
     'QQ45IQRCFkcDUHEkRUji2NV7+IvjVU8Y4oeLnEAzMUQYw==', 25, 0, 0); // mizerné zbytky   
      
-  AddTargetBitmap (ttShipwreck, 'Deep_Sea_Shipwreck_normal', 0,
+  AddTargetBitmap (ttShipwreck, 'Deep_Sea_Shipwreck_normal','', 0,
     'deNpjZ2BnUNIy0FRRlJCQREZAESIFgwJsLC00B' +
     'QQE4UhCUgoomJ3nHxhqgywIFAGKF5UG6Rnp8EvI8YtIiMkqt7QlA8WBgnDFQJU' +
     'Au8kXQw==',
     20,  0,  0); //deep sea shipwreck
- AddTargetBitmap (ttShipwreck, 'Deep_Sea_Shipwreck_normal', 0,
+ AddTargetBitmap (ttShipwreck, 'Deep_Sea_Shipwreck_normal','', 0,
     'deNrjZmBi0FRRhCBFGQlk5GJtUl2anRDlb6KrC' +
     'ZQFkhBkb2EIRCAtChL+XvbJsUEAgZMMtw==',
     20,  0,  0); //deep sea shipwreck           
     
- AddTargetBitmap (ttShipwreck, 'Deep_Sea_Shipwreck_normal', 0,
+ AddTargetBitmap (ttShipwreck, 'Deep_Sea_Shipwreck_normal','', 0,
     'deNpjY+BkUNdUlZBRVFZRAyIgQ1FBEVNETUsdL' +
     'gJEQBE5LX05RTUgUlbXASJFFU1kEU0dQ6CIgqY2UBcuEYguXCIg69R1gOJAEQA' +
     'iQhaQ',
     20,  20,  -40); //deep sea shipwreck       
     
   // NPC - univerzálne naprieè všetkými témami (MapTheme = 0)
-  AddTargetBitmap (ttNPC,'Football_goal', 0, 
+  AddTargetBitmap (ttNPC,'Football_goal','', 0, 
     'deNrjZuBmYNP15DDw4tGyURRgMJTmdtIUCzJRD' +
     'HJ3mT2jE4ie3TrHZeQDRAK6dkBZoBqgApAadxegFBA5u3lzG/oAkYihk6WGBBD' +
     'lRfovmtQGlOrtb+PQsOfQ8wTKcuh7QRQAZa8d3gtE1q7+QCkIgigQ0HWAawcqM' +
     'HUNRlPAoeWoo68HMWFKdzPEcKgCI192PS9WXQ+gd3i1HRXNXIAMZISsAAMBBT2' +
     'ACjgNfIBqkAWREVABRA3EvxAE5HLqA5E3EHEZ+/OaBgJJHiNfOOI18uMFkb48x' +
     'n4AszZXEQ==', 100, 15, 5);    /// bránka modrá 
-  AddTargetBitmap (ttNPC,'Football_goal', 0, 
+  AddTargetBitmap (ttNPC,'Football_goal','', 0, 
     'deNrjYeBiWN5W3OnhBCQhaAoSaqzKgCCgAmQ0P' +
     'yViVnkqBMHVZIsIIKtZGuoFUYZsDjFqLDkYgCjBSqc40AmIGv0QqLoyGYJ85cW' +
     'ACKgMwkBWs3zRRCACqoFohygDIiceEAIq+H//2P/f74Ho8qUDEDVABLQOiICyE' +
     'DUH5rZA1ABRcaKXv4shhIQzIGRZctTuHUv//38Pl4IgZDZQDQQBACS7kiw=', 100, 0, 20);    /// bránka zelená  
-  AddTargetBitmap (ttNPC,'Football_goal', 0, 
+  AddTargetBitmap (ttNPC,'Football_goal','', 0, 
     'deNrjYWBlSLDSKQ50avRDoOrKZDRkycHgKy+Gr' +
     'Gb5oolAhKwGqACozIkHhIAK/t8/9v/3eyC6fOkAXCXQIqB1QFmImgNzWyBq4Cp' +
     'BahK9/F0Mkcmy5KjdO5b+//8ejgAwTFg4', 100, 0, 20);    /// bránka hnedá   
     
-  AddTargetBitmap(ttNPC, 'Football_David', 0,
+  AddTargetBitmap(ttNPC, 'Football_David','', 0,
     'deNqVkMFKAzEURfsH7dKFiw4WYUCQoQMhEheGS' +
     'uzUdnRErUKhUroQQRCXbvsJ/eAeuPAIuCocHi/k5L5H+r1+r7yo2ru0ee5g/ZR' +
     'gclVDOSqoOrrLEuaxOkrGDD6AyfkTNcWwkIyDTz78l/8+3xkhefPotQAQrtGmg' +
@@ -475,7 +478,7 @@ begin
     'q0w0NYg1tsv+JyZ2L5SzB9nVu6KgfaKepOD35fqkBubmJ8uH3owP5JisZmYYrf' +
     'MuUbMkhBCVj0ug2zxcmE4um8PXCwW7rqWFcC/rlPX/VUDEN03KfRubk2h8Awd6' +
     '7aw==', 75, 5, 0);
-  AddTargetBitmap(ttNPC, 'Football_David', 0,
+  AddTargetBitmap(ttNPC, 'Football_David','', 0,
     'deNqV0UFLwzAABeD9g3n0KOil2MMChRo27egyt' +
     'wW6QqFbDRaUORBy8FA8iHjQgyd/glf/py+8EuJuwiOkycdrmg4Hw0F0dixGQl1' +
     'lTVnY1tibqim0T56cRidHHM1K1NcRDDFGNc3DgJkiRbp7bbcLWwswlPdJJENMx' +
@@ -483,7 +486,7 @@ begin
     'DiZuB+fmwxLuqZDOYP4+/N2AegwEWsbsBPVOU9XziVmKByUHaZUrcf85MHYCXh' +
     'wXCyft+4pt3m9L1/+30EpEj90aY170hDiW2YL7fKj6yubtNEbNK8guhxgnPjEm' +
     'zThnbSiTDv/sPVmMJBgxJHAaGHvP4PP4FO5i7mw==', 75, 0, 0);
-  AddTargetBitmap(ttNPC, 'Football_David', 0,
+  AddTargetBitmap(ttNPC, 'Football_David','', 0,
     'deNqVj0FLwzAYhvcPJnjQg4gFEXMRO4ssUA+GY' +
     'lmdhHUHu0pBKT2IeNppeN1P8Af7lBdC8DZ4CEm+J2/fTifTyddbXT+5gLk4guL' +
     '+Spt3n/8MNcdmYQE5hhHgIGgv8nnerPyhsgpIjp3QgQ0yxLH77z5MJQtukksDs' +
@@ -491,7 +494,7 @@ begin
     'rLCdnp7HMVMkydRw/cWvdQyEHKD/W6Fx6bUqbwvDqm+cC8HdD5eaG5FAYv1tak' +
     'Fw92lj+3Y01hJIxSdaTfzI3scwaYkEmT+hDh7HGybGbnUO/MKz53Q00Va4NbDt' +
     '+pBpe0jJL/gDZNsk1', 75, 0, 5);              
-  AddTargetBitmap(ttNPC, 'Football_David', 0, 
+  AddTargetBitmap(ttNPC, 'Football_David','', 0, 
     'deNptkMFqwlAQRf0Dt1kacOGDIDwoSNrQQEwJR' +
     'ErAUkyFiuJSFErRZb8gS5d+bG85Mj6kcBgmvDN3hvR7/V75mLezUuw+aiqNT9y' +
     'NUTyvsu173R23h1UjmmlmzZ/wkFZF+fnWqKq/kjj5IO1qJg7ze7NUFciK4pVkG' +
@@ -499,7 +502,7 @@ begin
     '9cvk4Xr54UacJ7Npc0MgpsgIkS2NEr24Q4XRfc3zJP6uJQJYWypi25bL3YLIfR' +
     'oKou0va5/i0cEJNOoqowsww+bz3gKMpRnjVJcDnL0Ezwls=', 75, 0, 0);     
     
-  AddTargetBitmap(ttNPC,'Football_generic', 0, 
+  AddTargetBitmap(ttNPC,'Football_generic','', 0, 
     'deNql0D9LAnEcx3GfgU8hR0fBoQMfwYFEB0EcC' +
     'cFxdHgkRBiEJIRXQ7mc3BAVCEJQBweXICghNja1BC2BjQ4NDg03ONgHPvD1x9E' +
     'mvPlxw+v7+3PZTDbzMnm7vPCNHVPqDwfLxZIlv8mqRWJWzMbZsVtzkLlX0ctGC' +
@@ -509,7 +512,7 @@ begin
     'MpbB6Df4QbMswxQs06ycI18ht5FD4HEu9x+jfgk7wB9IydHQ=',
      125, 0, 0);
 
-  AddTargetBitmap(ttNPC, 'Football_generic', 0, 
+  AddTargetBitmap(ttNPC, 'Football_generic','', 0, 
     'deNqdz7EKglAYhuHuoOtos7HRpggi6AYaGioco' +
     'yCcXLqFQoRAECIQwggiEIqghKihwbHGxsYGB/vgg8OPOQUPcji+5/hbLBQLnyT' +
     'N84HoGhl9g+ypDXw7Ni3aHvYqBlkyRlDRq4RexirjKZQIZIwdDJDJqKyVodc15' +
@@ -517,7 +520,7 @@ begin
     'kFN1vruuAOTZg0O44Mwes4Wi1DoiBxLiulailVwinfjOuc2MZEOaBkWlK3tLH0' +
     'w/C8HiD0yXe7EKwJhNQjcSSGDdqTfgCNy+Trw==', 125, 0, 0);
 
-  AddTargetBitmap(ttNPC,'Football_generic', 0, 
+  AddTargetBitmap(ttNPC,'Football_generic','', 0, 
     'deNqVzTFrwlAUhuH8g/yWjgWXBlwuZHEMdDF0c' +
     'pFCBU0pCdqAEAiIo5NDt4ANBoI2paB0rJvdsnRwzNDBsf3ko4cQRWh4OVxunpz' +
     'omq4lizejbiCn51nXdhCMUfG9R8dPp+Mps8GAs/U7EtztPaSvS3aMuZke8vLKY' +
@@ -526,7 +529,7 @@ begin
     '/Ph5s4OxyHCIXqeIWKJO/ktMadz21a1C9xXvCRrEXEwmkhJnHn9IcM5+stxfc5' +
     'fZOKY1A==', 125, 0, 0);
 
-  AddTargetBitmap(ttNPC,'Football_generic', 0,
+  AddTargetBitmap(ttNPC,'Football_generic','', 0,
     'deNqNzrFKw1AUgOG+QZ+hWx0dC50CLoEiBkRb3' +
     'DJJxy4WFwMhtiJkiRTUyVEcREwRMSoGQkFUOtRXyNjB4Q4d4h9OuYaAYvi5hMu' +
     'Xk1OtVCtqoaTw6S5O4myRSXIZjE7t3S6ZLdNxXLns7fXJ3DA9z0PyFUzLImbma' +
@@ -535,7 +538,7 @@ begin
     'xmOo/Ahj7Gcwko48H1+kctxxKoiOYVJGGHSEq8ZwUmw7Oyc3j8+KXp5LnZ9e0O' +
     'Y8D6SUxjxyX7foRLGSHpyZ8eu1VcaTYM0TtMU/A3glL3y', 125, 0, 0);
     
-  AddTargetBitmap(ttNPC,'Crystal_Raider', 0,
+  AddTargetBitmap(ttNPC,'Crystal_Raider','', 0,
     'deNql0DFrwlAYhWFHN9dMpUGRXAgtwQwGhNJQK' +
     'xRCICLoICihUJqhlVIXcVCjUMgoHYrQqQgObm7+OE9ymktI26nwcknCky8fKRV' +
     'KBVUT/tCbvPqs3/Peli+H3VqGWzw0TENoIodzkpjebrYUTUTT4COaoMN+Q7BaP' +
@@ -543,7 +546,7 @@ begin
     'Irm1f2/gbwehBYu4AkNsET4iL54bVdNivC0Au50/91ZqY/YXpH7+OSqWI3NsbZ' +
     'NaqeqN11bv3RiFOq2Eh/fKCme6AOOj4wMm1yGH5ilK/I8bM9BQI8+MzGSiHu8E' +
     'YIBvx9yvpAuhMLQOfAHHM4Yk=', 75, 0, 0);
-  AddTargetBitmap(ttNPC,'Crystal_Raider', 0,
+  AddTargetBitmap(ttNPC,'Crystal_Raider','', 0,
     'deNqVkj1Lw1AUhjM6CC106eASCMFAhQYL7QEhN' +
     'lwoStPonWqXKqX4UXBQ2s2hEhwkk+0v6N7R/+eLbzlcxKXwcLgn9zkv50IqXsU' +
     'bPc7K91eQ51ncEZfqkR+dSjqwqESSBN9hkj+yQjk+CSUxxNocaNs2vYMgctlX9' +
@@ -551,14 +554,14 @@ begin
     'oQwM4qHk2GLoaw8VkGqvJyf0ifVu7D+QgZGYW8wmghso1GKj5jZaUXyV5eHlOb' +
     'wSEQa1+6Em3vt18g9txZq4uwQT/xq8GTD9vdUMAGRUygImqMhy/EbNSI5QJ5d6' +
     '1haOojGWYifpRLJerEvwAiH+2Nw==', 75, 0, 0);
-  AddTargetBitmap(ttNPC,'Crystal_Raider', 0,
+  AddTargetBitmap(ttNPC,'Crystal_Raider','', 0,
     'deNqVzjFLw1AUhuH+g64ZOhgo4oUgXAzW2Ihwr' +
     'QgBKXSQWAhEikNpOwWnbhKc/NG+4ZNDSVyEl3Bon3O449F4tJg7N42I4Xgo2o8' +
     'd1a9LYshv0mgSMR+rUBUpRtUvGZh/xWwLTGDiJszqYRK+vzrnsg6S4Z7XS+Kzz' +
     'rdvYbPMrGZfrVdPIfcM6vuz4Zvf5dEkDrdeDTFMkur3Ev8vbA+ILxwrSDIpzC9' +
     'gssvU+cHNP5+hfNpVlqvddkMa+Ooy19QpXjwGAGnAI9uvxrAStmyrd3mIkRYPJ' +
     'udnKp46cknX5XWWPhR8s+e1SvwsOWXaSn69DCvaEv4BL0/CTg==', 75, 0, 0);  //30   
-  AddTargetBitmap(ttNPC,'Crystal_Raider', 0,
+  AddTargetBitmap(ttNPC,'Crystal_Raider','', 0,
     'deNqd0NFmw1Acx/G+QW93W3bRQ41wJs1kQp0Kh' +
     '6j2rrOLTYwSYxelKuwBZnrT0LfYY+y59t1+/MU2uxhf8a98zj9Jh4PhIL3KqQh' +
     'lMp0Rg7/0qggFpf7CTVy49vQHjsvIFYnXkaKsSExHJN3YaUjGI0vYZB/Lm8zWz' +
@@ -566,17 +569,17 @@ begin
     '+8PvbKxkWsBb3NbJ7aZF4yta13RJmUMxIYZjSLZbb0+199Brxts7m8WbXMszmg' +
     'c7OHfWH5vFOH4i0+tikYW0mNtO3zWLdoSXbDGsOHcOvjJg/ACp0u3E=', 75, 0, 0);  
     
-  AddTargetBitmap(ttNPC,'Crystal_Vuur', 0,
+  AddTargetBitmap(ttNPC,'Crystal_Vuur','', 0,
     'deNpjZRBkqM6NsjfVA6LOsmQgAnIVZSQg3Omdx' +
     'bEhLkAuEFWnBgG5liaGAgIcctJiQa6WQARkALlApKYoZ2Oig58LYcO53DwcECQ' +
     'hJgw0H84V4ONF5gLZEAVAJCYiACRFlHXd1dWAyImFQ4KFw0pOxTfIBc51kpAAM' +
     'iAIjQtkZxtqKnJwQJCLsc7eRS0AF0cnjA==', 75, 0, 40);
-  AddTargetBitmap (ttNPC, 'Crystal_Vuur', 0,
+  AddTargetBitmap (ttNPC, 'Crystal_Vuur','', 0,
     'deNpjZ2Bl0OTgUFRR9JIUAyIgQ4CDw0lGAihYz' +
     'M09h4EBgoAixaaaLsZ6ldmhAiwcEORkpLNlbgtQZM2saqAUXLAqJwLIgIsAEQc' +
     'DI4eQLADVWxIo', 75, 4, 5);
     
-  AddTargetBitmap (ttNPC, 'Sal_Monella' , 0,
+  AddTargetBitmap (ttNPC, 'Sal_Monella' ,'', 0,
     'deNqTYeBiYLcIgSAOi2CDuFqn/H7L9HYZ70wOi' +
     '1AIkvbOUo8oE3RKUAsrd8ibaJrazmefwGYRCUbRQMRpFWeQ0OxYMMUsrUvSKw8' +
     'sCJIV98xKmbh14u6HdSvPdWy+WbvinGV6F7tFJBDZ5PT1737gUz2vY/ON3h13Z' +
@@ -591,7 +594,7 @@ begin
     'HyzcumpqI41QFS68BgwuuGuNUhoie/dVDj3UM7MfR5ls/kckuFmJvRuRDYTyPU' +
     'onw3XqBVVF9K0PH3qzvQpO4MblurFNwEAUzJJyw==', 125, 15, 0);     // modrá 
     
-  AddTargetBitmap (ttNPC, 'Mookfish' , 0, 
+  AddTargetBitmap (ttNPC, 'Mookfish' ,'', 0, 
     'deNqTYOBi4LMMl/PMskxpsc/sMYypEXGI4zIN5' +
     'jIPL5i9P3XCZi6zMCASso01S2oCIj6rSG7zcF7LCNWAQsecPuf8SQZR1byW4Ty' +
     'WEY45vc3rLndtvtG89vLkfY/KFhwBmxMGNcc0FIgimpd2bblpn9XDYxHBbRHuV' +
@@ -608,7 +611,7 @@ begin
     '8oXn6pZcU4jusEqZ3JMz6bsmfuzpu/1qV0k5lMEcVt839bYnk3stskQFNOzMaF' +
     '/q23eFCBbyr80sHF5zqwD+XMOR3auUwmvBQoCAOUTKuE=', 125, 0, -10);  
     
-  AddTargetBitmap (ttNPC, 'Wave_Breaker', 0,
+  AddTargetBitmap (ttNPC, 'Wave_Breaker','', 0,
     'deNrjZ+Bh6Np6e8KuB/07Qah7+53KpaddSmeyW' +
     '8dDkRUK6ttxL6hxmXlGr0Vmn0PB1IK5hyfufqQT14RHMbt1AgTZ5k6cc+yNY9F' +
     '0hOFICE2xU9GMqQee6ie2QmQn7n7oWDgta8be6Qef+9QshCi2y5tilz/Fu2pB/' +
@@ -617,7 +620,7 @@ begin
     'hxlz9hXtew0DsX3gxqXs9skAhGXXbJV9gRgHMX2bABpxKY4f86htMk706fuLpp' +
     '/BBhuhfOOKIdVg7WjK07o2wJHkR3rgFIinrkQi4AIKAgKDRuoYgAOhNr8', 75, 0, -25);  
     
-  AddTargetBitmap (ttNPC, 'Ridge_Rider', 0,
+  AddTargetBitmap (ttNPC, 'Ridge_Rider','', 0,
     'deNrjZeBhmLj37qR994Fowt677VsvZ85ba1yaL' +
     'ZcSBEENG04WLd0JZMw5+jqga4JbS6tXa3v8tAVTDjwsWLodrsynowuI4MpkYeL' +
     'pc1ZP3PfAvKIQwnVubHCsr0NWBlEZP23hjEPPrapKIcrKV+7LmLcWoSwZpEwpP' +
@@ -625,26 +628,32 @@ begin
     'vXW0VxGRZbJbq5qdGTJw559jrmClzZZMDwQikEsNtgQopIRlz10498BjoAJjKQ' +
     'IgyWSRlQKRXmFa+8gDQAQ51NQhlc9cCTUZWBkS2NeUtW87XrD1qWpqHpCwQGDv' +
     'IyoDIs7UNKJg+dzVENmXWCiADANht1aU=', 75, -8, -10);
-  AddTargetBitmap (ttNPC, 'Sharkhead', 0,
+  AddTargetBitmap (ttNPC, 'Sharkhead','', 0,
     'deNrjZ+BkCG1dXbfqgmvZnOb1Vzu33GK3TQaiG' +
     'YdemGf2AxlqUfXli0/mzT4kG1gB5AIVTzv4vGThcc+qBQ5F09ltk+CK5YMrC+Y' +
     'dLph7WCG4CmIIyOTVF6X9S8DKoAiiOGvG/qIFx5TDaiAqoYpXXRB0y0ZWPOvI6' +
     '7TJO1s3Xgc6A64Sl+I5x96kTN7RsvEaUAu/SxZ+xWBn9DkVz5h24Flg43IiFIN' +
     'CI6Jj3eR9T2zzpuBQjBJ0Yj5FeXMOAUNVJ74VyA1pWZnQvwWmGGodUASiGIg0Y' +
     'pqA3Pi+LUA2AOOznn8=', 75, 0, -25);
-  AddTargetBitmap (ttNPC, 'Navarch Lochan', 0,
+  AddTargetBitmap (ttNPC, 'Navarch Lochan','', 0,
     'deNrjYGBlkBYQUWBlAqI2PyMIsjIy41S1gXOD1' +
     'aQgyMdA09nQoM5dN1hJAog0WJkgSJ2fzV9LGigO4a5McYYgK2l+GyleuHogA4K' +
     'A4kD1AAlbGhc=', 35, 60, -45);  
     
-  AddTargetBitmap (ttNPC, 'Navarchus_Arden_Bryne', 0,
+  AddTargetBitmap (ttNPC, 'Navarchus_Arden_Bryne','', 0,
     'deNrjYGBlkBYQUWBlAqI2PyMIsjIy41S1gXOD1' +
     'aQgyMdA09nQoM5dN1hJAog0WJkgSJ2fzV9LGigO4a5McYYgK2l+GyleuHogA4K' +
-    'A4kD1AAlbGhc=', 35, 60, -45);  
-     
-  LogInfo('Target bitmapy naèítané (' + IntToStr(TargetBitmapCount) + ')');
-
+    'A4kD1AAlbGhc=', 35, 60, -45);   
+    
+  
+      
+  LogInfo('Target bitmapy naèítané (' + IntToStr(TargetBitmapCount) + ')'); 
+  // -----------------------------------------------------------------------------
+  // naèítanie samostatných súborov s bitmapami jednotlivých eventov
+  // -----------------------------------------------------------------------------
+  {$I includes\bitmaps\_all.scar}
 end;
+
 
 // -----------------------------------------------------------------------------
 // HLAVNÝ VSTUPNÝ BOD - volaj z main

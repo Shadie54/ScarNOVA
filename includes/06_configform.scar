@@ -10,6 +10,8 @@ type
     Tab: TTabSheet;
     ScrollBox: TScrollBox;
     CmbVariants: TComboBox;
+    CmbEvent: TComboBox;
+    LblEvent: TLabel;
     EdtSearch: TEdit;
     BtnAdd: TButton;
     LblStatus: TLabel;
@@ -24,8 +26,9 @@ type
 
     MasterNames: array[1..MAX_TARGET_BITMAPS] of string;
     MasterLabels: array[1..MAX_TARGET_BITMAPS] of string;
+    MasterEvents: array[1..MAX_TARGET_BITMAPS] of string;
     MasterCount: integer;
-  end;  
+  end;
   
   TBonusMapListUI = record
     Tab: TTabSheet;
@@ -46,10 +49,21 @@ type
     MasterCount: integer;
   end;  
   
+  TQuickbeltUI = record
+    Tab: TTabSheet;
+    LblSlot: array[1..10] of TLabel;
+    PnlRow: array[1..10] of TPanel;
+    CmbCategory: array[1..10] of TComboBox;
+    CmbItem: array[1..10] of TComboBox;
+    BtnMore: array[1..10] of TButton;
+    BtnReset: TButton;
+  end;
+
   TConfigForm = record
     Form1: TForm;
     PageControl1: TPageControl;
     TabGeneral: TTabSheet;
+    TabQuickbelt: TTabSheet;
     TabNPC: TTabSheet;
     TabMonsters: TTabSheet;
     TabLoot: TTabSheet;
@@ -92,6 +106,9 @@ type
     edtMinDist: TEdit;
     lblMaxDist: TLabel;
     edtMaxDist: TEdit;
+
+    // Quickbelt
+    QuickbeltUI: TQuickbeltUI;
 
     // Dynamické zoznamy
     NPCList: TDynList;
@@ -185,6 +202,211 @@ begin
 end;
 
 // =============================================================================
+// QUICKBELT PROCEDÚRY (záložka Quickbelt - 10 pevných slotov 1-9, 0)
+// =============================================================================
+
+const
+  QB_CATEGORY_COUNT = 6;
+
+var
+  QBCategoryOrder: array[1..QB_CATEGORY_COUNT] of TQuickbeltCategory;
+
+procedure InitQBCategoryOrder;
+begin
+  QBCategoryOrder[1] := qcAmmo;
+  QBCategoryOrder[2] := qcHarpoon;
+  QBCategoryOrder[3] := qcUseOnOthers;
+  QBCategoryOrder[4] := qcUseOnSelf;
+  QBCategoryOrder[5] := qcMisc;
+  QBCategoryOrder[6] := qcBonusMap;
+end;
+
+function SlotIndexToLabel(idx: integer): string;
+begin
+  if idx <= 9 then
+    Result := IntToStr(idx)
+  else
+    Result := '0';
+end;
+
+function QBCategoryColor(cat: TQuickbeltCategory): integer;
+begin
+  case cat of
+    qcAmmo:        Result := $004444FF;  // èervená
+    qcHarpoon:     Result := $0000FFFF;  // žltá
+    qcBonusMap:    Result := $0044CC44;  // zelená
+    qcUseOnOthers: Result := $00CC44CC;  // fialová
+    qcUseOnSelf:   Result := $00FF8844;  // modrá
+    qcMisc:        Result := $00999999;  // sivá
+  else
+    Result := clBtnFace;
+  end;
+end;
+
+procedure QBBuildItemCombo(var cmb: TComboBox; cat: TQuickbeltCategory);
+var i: integer;
+begin
+  cmb.Items.Clear;
+  cmb.Items.Add('-- Nevyuzite --');
+  for i := 1 to QuickbeltItemCount do
+  begin
+    if QuickbeltItems[i].Category = cat then
+      cmb.Items.Add(QuickbeltItems[i].Name);
+  end;
+  cmb.ItemIndex := 0;
+end;
+
+procedure QBRowRefresh(idx: integer);
+var
+  catIdx: integer;
+  cat: TQuickbeltCategory;
+begin
+  catIdx := ConfigForm.QuickbeltUI.CmbCategory[idx].ItemIndex;
+
+  if catIdx <= 0 then
+  begin
+    ConfigForm.QuickbeltUI.CmbItem[idx].Items.Clear;
+    ConfigForm.QuickbeltUI.CmbItem[idx].Enabled := false;
+    ConfigForm.QuickbeltUI.PnlRow[idx].Color := clBtnFace;
+    Exit;
+  end;
+
+  cat := QBCategoryOrder[catIdx];
+  ConfigForm.QuickbeltUI.CmbItem[idx].Enabled := true;
+  QBBuildItemCombo(ConfigForm.QuickbeltUI.CmbItem[idx], cat);
+  ConfigForm.QuickbeltUI.PnlRow[idx].Color := QBCategoryColor(cat);
+end;
+
+procedure QBCategoryChange(Sender: TObject);
+var i: integer;
+begin
+  for i := 1 to 10 do
+  begin
+    if Sender = ConfigForm.QuickbeltUI.CmbCategory[i] then
+    begin
+      QBRowRefresh(i);
+      Exit;
+    end;
+  end;
+end;
+
+procedure QBResetClick(Sender: TObject);
+var i: integer;
+begin
+  for i := 1 to 10 do
+  begin
+    ConfigForm.QuickbeltUI.CmbCategory[i].ItemIndex := 0;
+    QBRowRefresh(i);
+  end;
+end;
+
+function QBGetSelectedIdentifier(idx: integer): string;
+var
+  catIdx, itemIdx, i: integer;
+  cat: TQuickbeltCategory;
+  selectedName: string;
+begin
+  Result := '';
+
+  catIdx := ConfigForm.QuickbeltUI.CmbCategory[idx].ItemIndex;
+  if catIdx <= 0 then
+    Exit;
+
+  itemIdx := ConfigForm.QuickbeltUI.CmbItem[idx].ItemIndex;
+  if itemIdx <= 0 then
+    Exit;
+
+  cat := QBCategoryOrder[catIdx];
+  selectedName := ConfigForm.QuickbeltUI.CmbItem[idx].Items[itemIdx];
+
+  for i := 1 to QuickbeltItemCount do
+  begin
+    if (QuickbeltItems[i].Category = cat) and (QuickbeltItems[i].Name = selectedName) then
+    begin
+      Result := QuickbeltItems[i].Identifier;
+      Exit;
+    end;
+  end;
+end;
+
+function QBGetSelectedCategory(idx: integer): TQuickbeltCategory;
+var catIdx: integer;
+begin
+  catIdx := ConfigForm.QuickbeltUI.CmbCategory[idx].ItemIndex;
+  if catIdx <= 0 then
+    Result := qcAmmo  // default, irelevantné keï ItemIdentifier = ''
+  else
+    Result := QBCategoryOrder[catIdx];
+end;
+
+procedure QBInitUI(var qb: TQuickbeltUI; parentTab: TTabSheet);
+var
+  i, y, c: integer;
+begin
+  qb.Tab := parentTab;
+  InitQBCategoryOrder;
+
+  for i := 1 to 10 do
+  begin
+    y := 10 + (i - 1) * 34;
+
+    qb.LblSlot[i] := TLabel.Create(ConfigForm.Form1);
+    with qb.LblSlot[i] do
+    begin
+      Parent := parentTab; Left := 10; Top := y + 7;
+      Caption := SlotIndexToLabel(i);
+      Font.Style := [fsBold];
+    end;
+
+    qb.PnlRow[i] := TPanel.Create(ConfigForm.Form1);
+    with qb.PnlRow[i] do
+    begin
+      Parent := parentTab; Left := 40; Top := y; Width := 340; Height := 30;
+      ParentBackground := false;
+      BevelOuter := bvNone;
+      Color := clBtnFace;
+      Caption := '';
+    end;
+
+    qb.CmbCategory[i] := TComboBox.Create(ConfigForm.Form1);
+    with qb.CmbCategory[i] do
+    begin
+      Parent := qb.PnlRow[i]; Left := 5; Top := 4; Width := 110; Height := 21;
+      Style := csDropDownList;
+      Items.Add('-- Nevyuzite --');
+      for c := 1 to QB_CATEGORY_COUNT do
+        Items.Add(QuickbeltCategoryToStr(QBCategoryOrder[c]));
+      ItemIndex := 0;
+      OnChange := @QBCategoryChange;
+    end;
+
+    qb.CmbItem[i] := TComboBox.Create(ConfigForm.Form1);
+    with qb.CmbItem[i] do
+    begin
+      Parent := qb.PnlRow[i]; Left := 120; Top := 4; Width := 170; Height := 21;
+      Style := csDropDownList;
+      Enabled := false;
+    end;
+
+    qb.BtnMore[i] := TButton.Create(ConfigForm.Form1);
+    with qb.BtnMore[i] do
+    begin
+      Parent := qb.PnlRow[i]; Left := 295; Top := 3; Width := 30; Height := 23;
+      Caption := '...';
+      Enabled := false;
+    end;
+  end;
+
+  qb.BtnReset := TButton.Create(ConfigForm.Form1);
+  with qb.BtnReset do
+  begin
+    Parent := parentTab; Left := 40; Top := 10 + 10 * 34 + 10; Width := 150; Height := 27;
+    Caption := 'Reset vsetko';
+    OnClick := @QBResetClick;
+  end;
+end;
+
+// =============================================================================
 // DYNLIST PROCEDÚRY (zdie¾ané pre všetky 3 záložky)
 // =============================================================================
 
@@ -218,6 +440,7 @@ begin
       list.MasterCount := list.MasterCount + 1;
       list.MasterNames[list.MasterCount] := vName;
       list.MasterLabels[list.MasterCount] := VariantNameToLabel(vName);
+      list.MasterEvents[list.MasterCount] := TargetBitmaps[i].EventName;
     end;
   end;
 
@@ -225,20 +448,65 @@ begin
           ', ' + IntToStr(list.MasterCount) + ' unikátnych variantov.');
 end;
 
+procedure DynListBuildEventCombo(var list: TDynList);
+var
+  i, j: integer;
+  evName: string;
+  isDup: boolean;
+begin
+  list.CmbEvent.Items.Clear;
+  list.CmbEvent.Items.Add('Vsetky');
+
+  for i := 1 to list.MasterCount do
+  begin
+    evName := list.MasterEvents[i];
+    if evName = '' then
+      Continue;
+
+    isDup := false;
+    for j := 0 to list.CmbEvent.Items.Count - 1 do
+    begin
+      if list.CmbEvent.Items[j] = evName then
+      begin
+        isDup := true;
+        Break;
+      end;
+    end;
+
+    if not isDup then
+      list.CmbEvent.Items.Add(evName);
+  end;
+
+  list.CmbEvent.ItemIndex := 0;
+end;
+
 procedure DynListFilterCombo(var list: TDynList);
 var
   i: integer;
   filter, lowerFilter, lowerLabel: string;
+  eventFilter: string;
+  eventMatches: boolean;
 begin
   filter := list.EdtSearch.Text;
   lowerFilter := Lowercase(filter);
+
+  if list.CmbEvent.ItemIndex > 0 then
+    eventFilter := list.CmbEvent.Items[list.CmbEvent.ItemIndex]
+  else
+    eventFilter := '';
 
   list.CmbVariants.Items.Clear;
 
   for i := 1 to list.MasterCount do
   begin
     lowerLabel := Lowercase(list.MasterLabels[i]);
-    if (filter = '') or (Pos(lowerFilter, lowerLabel) > 0) then
+
+    if eventFilter = '' then
+      eventMatches := true
+    else
+      eventMatches := (list.MasterEvents[i] = eventFilter);
+
+    if eventMatches and ((filter = '') or (Pos(lowerFilter, lowerLabel) > 0)) then
       list.CmbVariants.Items.Add(list.MasterLabels[i]);
   end;
 
@@ -385,20 +653,36 @@ begin
     Caption := '+'; OnClick := OnAddClick;
   end;
 
+  list.LblEvent := TLabel.Create(ConfigForm.Form1);
+  with list.LblEvent do
+  begin
+    Parent := parentTab; Left := 10; Top := 39;
+    Caption := 'Event:';
+  end;
+
+  list.CmbEvent := TComboBox.Create(ConfigForm.Form1);
+  with list.CmbEvent do
+  begin
+    Parent := parentTab; Left := 60; Top := 36; Width := 300; Height := 21;
+    Style := csDropDownList;
+    OnChange := OnSearchChange;
+  end;
+
   list.LblStatus := TLabel.Create(ConfigForm.Form1);
   with list.LblStatus do
   begin
-    Parent := parentTab; Left := 10; Top := 40;
+    Parent := parentTab; Left := 10; Top := 65;
     Caption := 'Položiek: 0';
   end;
 
   list.ScrollBox := TScrollBox.Create(ConfigForm.Form1);
   with list.ScrollBox do
   begin
-    Parent := parentTab; Left := 5; Top := 60; Width := 375; Height := 390;
+    Parent := parentTab; Left := 5; Top := 90; Width := 375; Height := 360;
   end;
 
   DynListBuildMaster(list);
+  DynListBuildEventCombo(list);
   DynListFilterCombo(list);
 end;
 
@@ -742,6 +1026,7 @@ begin
     Form1 := CreateForm;
     PageControl1 := TPageControl.Create(Form1);
     TabGeneral := TTabSheet.Create(Form1);
+    TabQuickbelt := TTabSheet.Create(Form1);
     TabNPC := TTabSheet.Create(Form1);
     TabMonsters := TTabSheet.Create(Form1);
     TabLoot := TTabSheet.Create(Form1);
@@ -805,6 +1090,7 @@ begin
     end;
 
     with TabGeneral do begin PageControl := PageControl1; Caption := 'Hlavne'; end;
+    with TabQuickbelt do begin PageControl := PageControl1; Caption := 'Quickbelt'; end;
     with TabNPC do begin PageControl := PageControl1; Caption := 'NPC'; end;
     with TabMonsters do begin PageControl := PageControl1; Caption := 'Monsters'; end;
     with TabLoot do begin PageControl := PageControl1; Caption := 'Loot'; end;
@@ -948,6 +1234,8 @@ begin
 
     // ===================== TAB: NPC / MONSTERS / LOOT =====================
 
+    QBInitUI(QuickbeltUI, TabQuickbelt);
+
     DynListInitUI(NPCList, TabNPC, hcNPC, @NPCAddClick, @NPCSearchChange);
     DynListInitUI(MonstersList, TabMonsters, hcMonsters, @MonstersAddClick, @MonstersSearchChange);
     DynListInitUI(LootList, TabLoot, hcLoot, @LootAddClick, @LootSearchChange);
@@ -1089,6 +1377,13 @@ begin
     Config.BM.Entries[Config.BM.EntryCount].Name := ConfigForm.BMList.ItemNames[i];
     Config.BM.Entries[Config.BM.EntryCount].Enabled := ConfigForm.BMList.ChkItems[i].Checked;
     Config.BM.Entries[Config.BM.EntryCount].SlotKey := VK_KEY_0 + ConfigForm.BMList.CmbSlot[i].ItemIndex;
+  end;    
+
+  // Quickbelt (sloty 1-10, slot 10 = kláves 0)
+  for i := 1 to 10 do
+  begin
+    Config.QB.Slots[i].ItemIdentifier := QBGetSelectedIdentifier(i);
+    Config.QB.Slots[i].Category := QBGetSelectedCategory(i);
   end;    
   
   // Zapni/vypni varianty pod¾a dynamických zoznamov — všetko vypni,

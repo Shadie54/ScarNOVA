@@ -1,0 +1,203 @@
+// =============================================================================
+// QUICKBELT_ITEMS.SCAR
+// Master zoznam všetkých položiek pre Quickbelt sloty (0-9): munícia, harpúny,
+// itemy (na seba/na iných/misc), bonusové mapy. Zoznam je len dátový -
+// slúži formuláru (06_configform.scar) na vyplnenie master listu pre
+// kategórie a droplisty. Žiadne bitmapy, žiadna detekcia.
+// =============================================================================
+
+type
+  TQuickbeltItem = record
+    Name: string;          // zobrazovaný názov, napr. 'Flare'
+    Identifier: string;    // interný identifikátor, napr. 'Flare_ammunition'
+    Category: TQuickbeltCategory;
+    IconPath: string;      // cesta k ikonke, zatia¾ '' (pridá sa neskôr)
+  end;
+
+var
+  QuickbeltItems: array[1..MAX_QB_ITEMS] of TQuickbeltItem;
+  QuickbeltItemCount: integer;
+
+procedure AddQuickbeltItem(name, identifier: string; category: TQuickbeltCategory);
+begin
+  if QuickbeltItemCount >= MAX_QB_ITEMS then
+  begin
+    LogError('Prekroèený MAX_QB_ITEMS limit!');
+    Exit;
+  end;
+  Inc(QuickbeltItemCount);
+  QuickbeltItems[QuickbeltItemCount].Name := name;
+  QuickbeltItems[QuickbeltItemCount].Identifier := identifier;
+  QuickbeltItems[QuickbeltItemCount].Category := category;
+  QuickbeltItems[QuickbeltItemCount].IconPath := '';
+end;
+
+function QuickbeltCategoryToStr(cat: TQuickbeltCategory): string;
+begin
+  case cat of
+    qcAmmo:        Result := 'Ammo';
+    qcHarpoon:     Result := 'Harpoon';
+    qcUseOnOthers: Result := 'Use on Others';
+    qcUseOnSelf:   Result := 'Use on Self';
+    qcMisc:        Result := 'Misc';
+    qcBonusMap:    Result := 'Bonus Map';
+  else
+    Result := '';
+  end;
+end;
+
+procedure LoadQuickbeltItems;
+begin
+  QuickbeltItemCount := 0;
+
+  // ===== AMMO =====
+  AddQuickbeltItem('Aer', 'Aer_ammunition', qcAmmo);
+  AddQuickbeltItem('Aqua', 'Aqua_ammunition', qcAmmo);
+  AddQuickbeltItem('Bloodfyre', 'Bloodfyre_ammunition', qcAmmo);
+  AddQuickbeltItem('Burning Ice', 'Burning_Ice_ammunition', qcAmmo);
+  AddQuickbeltItem('Confetti', 'Confetti_ammunition', qcAmmo);
+  AddQuickbeltItem('Crystal Rounds', 'Crystal_Rounds_ammunition', qcAmmo);
+  AddQuickbeltItem('Depth Charge', 'Depth_Charge_ammunition', qcAmmo);
+  AddQuickbeltItem('Explosive', 'Explosive_ammunition', qcAmmo);
+  AddQuickbeltItem('Flare', 'Flare_ammunition', qcAmmo);
+  AddQuickbeltItem('Heartbreaker', 'Heartbreaker_ammunition', qcAmmo);
+  AddQuickbeltItem('Hollow', 'Hollow_ammunition', qcAmmo);
+  AddQuickbeltItem('Ignis', 'Ignis_ammunition', qcAmmo);
+  AddQuickbeltItem('Kraken Poison', 'Kraken_Poison_ammunition', qcAmmo);
+  AddQuickbeltItem('Lava', 'Lava_ammunition', qcAmmo);
+  AddQuickbeltItem('Marauder', 'Marauder_ammunition', qcAmmo);
+  AddQuickbeltItem('Pumpkin', 'Pumpkin_ammunition', qcAmmo);
+  AddQuickbeltItem('Pyre', 'Pyre_ammunition', qcAmmo);
+  AddQuickbeltItem('Reinforced Explosive', 'Reinforced_Explosive_ammunition', qcAmmo);
+  AddQuickbeltItem('Repair Lvl 1', 'Repair_Lvl_1_ammunition', qcAmmo);
+  AddQuickbeltItem('Rift', 'Rift_ammunition', qcAmmo);
+  AddQuickbeltItem('Scrap', 'Scrap_ammunition', qcAmmo);
+  AddQuickbeltItem('Shell Shock', 'Shell_Shock_ammunition', qcAmmo);
+  AddQuickbeltItem('Shrapnel', 'Shrapnel_ammunition', qcAmmo);
+  AddQuickbeltItem('Skull', 'Skull_ammunition', qcAmmo);
+  AddQuickbeltItem('Snow', 'Snow_ammunition', qcAmmo);
+  AddQuickbeltItem('Soccer', 'Soccer_ammunition', qcAmmo);
+  AddQuickbeltItem('Soul Eater', 'Soul_Eater_ammunition', qcAmmo);
+  AddQuickbeltItem('Terra', 'Terra_ammunition', qcAmmo);
+  AddQuickbeltItem('Titan Confetti', 'Titan_Confetti_ammunition', qcAmmo);
+  AddQuickbeltItem('Titan Flare', 'Titan_Flare_ammunition', qcAmmo);
+  AddQuickbeltItem('Titan Soul Eater', 'Titan_Soul_Eater_ammunition', qcAmmo);
+  AddQuickbeltItem('Upgraded Explosive', 'Upgraded_Explosive_ammunition', qcAmmo);
+  AddQuickbeltItem('Upgraded Shrapnel', 'Upgraded_Shrapnel_ammunition', qcAmmo);
+  AddQuickbeltItem('Upgraded Soccer', 'Upgraded_Soccer_ammunition', qcAmmo);
+  AddQuickbeltItem('Voodoo', 'Voodoo_ammunition', qcAmmo);
+  AddQuickbeltItem('Voodoo Blast', 'Voodoo_Blast_ammunition', qcAmmo);
+
+  // ===== HARPOON =====
+  AddQuickbeltItem('Lava Harpoons', 'Lava_Harpoons_harpoon', qcHarpoon);
+  AddQuickbeltItem('Damask Harpoons', 'Damask_Harpoons_harpoon', qcHarpoon);
+  AddQuickbeltItem('Steel Harpoons', 'Steel_Harpoons_harpoon', qcHarpoon);
+
+  // ===== USE ITEMS ON OTHERS =====
+  AddQuickbeltItem('Asklepios'' Talent', 'Asklepios_Talent_item', qcUseOnOthers);
+  AddQuickbeltItem('Asklepios'' Touch', 'Asklepios_Touch_item', qcUseOnOthers);
+  AddQuickbeltItem('Asklepios'' Curse', 'Asklepios_Curse_item', qcUseOnOthers);
+  AddQuickbeltItem('Lionsfire', 'Lionsfire_item', qcUseOnOthers);
+  AddQuickbeltItem('Dragonfire', 'Dragonfire_item', qcUseOnOthers);
+  AddQuickbeltItem('Dragonfire Level 2', 'Dragonfire_Level_2_item', qcUseOnOthers);
+  AddQuickbeltItem('Dragonfire Level 3', 'Dragonfire_Level_3_item', qcUseOnOthers);
+  AddQuickbeltItem('Elmo''s Fire', 'Elmos_Fire_item', qcUseOnOthers);
+  AddQuickbeltItem('Chilling Touch', 'Chilling_Touch_item', qcUseOnOthers);
+  AddQuickbeltItem('Smoke bomb', 'Smoke_bomb_item', qcUseOnOthers);
+  AddQuickbeltItem('Brothers in Arms', 'Brothers_in_Arms_item', qcUseOnOthers);
+  AddQuickbeltItem('Companion of Mercy', 'Companion_of_Mercy_item', qcUseOnOthers);
+  AddQuickbeltItem('Staff of the Jester', 'Staff_of_the_Jester_item', qcUseOnOthers);
+  AddQuickbeltItem('Staff of the Trickster', 'Staff_of_the_Trickster_item', qcUseOnOthers);
+  AddQuickbeltItem('Scorpion''s Mark', 'Scorpions_Mark_item', qcUseOnOthers);
+  AddQuickbeltItem('Serpent''s Mark', 'Serpents_Mark_item', qcUseOnOthers);
+
+  // ===== USE ITEMS ON YOURSELF =====
+  AddQuickbeltItem('Triton''s Benevolence', 'Tritons_Benevolence_item', qcUseOnSelf);
+  AddQuickbeltItem('Ogoun''s Battle Blessing', 'Ogouns_Battle_Blessing_item', qcUseOnSelf);
+  AddQuickbeltItem('Recklessness', 'Recklessness_item', qcUseOnSelf);
+  AddQuickbeltItem('Seer''s Vision', 'Seers_Vision_item', qcUseOnSelf);
+  AddQuickbeltItem('Volatile Aura of Protection', 'Volatile_Aura_of_Protection_item', qcUseOnSelf);
+  AddQuickbeltItem('Triton''s Crown', 'Tritons_Crown_item', qcUseOnSelf);
+  AddQuickbeltItem('Swiftstone', 'Swiftstone_item', qcUseOnSelf);
+  AddQuickbeltItem('The Hour Glass', 'The_Hour_Glass_item', qcUseOnSelf);
+  AddQuickbeltItem('Snowman', 'Snowman_item', qcUseOnSelf);
+  AddQuickbeltItem('Black gunpowder', 'Black_gunpowder_item', qcUseOnSelf);
+  AddQuickbeltItem('Dragon Powder', 'Dragon_Powder_item', qcUseOnSelf);
+  AddQuickbeltItem('Poseidon''s Crown', 'Poseidons_Crown_item', qcUseOnSelf);
+  AddQuickbeltItem('Stone of Storms', 'Stone_of_Storms_item', qcUseOnSelf);
+  AddQuickbeltItem('The Sands of Time', 'The_Sands_of_Time_item', qcUseOnSelf);
+  AddQuickbeltItem('Surgeon''s Visage', 'Surgeons_Visage_item', qcUseOnSelf);
+  AddQuickbeltItem('Cobalt Gunpowder', 'Cobalt_Gunpowder_item', qcUseOnSelf);
+  AddQuickbeltItem('Poseidon''s Circlet', 'Poseidons_Circlet_item', qcUseOnSelf);
+  AddQuickbeltItem('Pumpkin Power', 'Pumpkin_Power_item', qcUseOnSelf);
+  AddQuickbeltItem('Unstoppable', 'Unstoppable_item', qcUseOnSelf);
+  AddQuickbeltItem('Blood Pact', 'Blood_Pact_item', qcUseOnSelf);
+  AddQuickbeltItem('Stormforce', 'Stormforce_item', qcUseOnSelf);
+  AddQuickbeltItem('Blood of the Inya', 'Blood_of_the_Inya_item', qcUseOnSelf);
+  AddQuickbeltItem('Agwe''s Armor Plates', 'Agwes_Armor_Plates_item', qcUseOnSelf);
+  AddQuickbeltItem('Legba Amulet', 'Legba_Amulet_item', qcUseOnSelf);
+  AddQuickbeltItem('Hailstorm', 'Hailstorm_item', qcUseOnSelf);
+  AddQuickbeltItem('Light of Tortuga', 'Light_of_Tortuga_item', qcUseOnSelf);
+  AddQuickbeltItem('Torpedo Dodge', 'Torpedo_Dodge_item', qcUseOnSelf);
+  AddQuickbeltItem('Lion''s Bulwark', 'Lions_Bulwark_item', qcUseOnSelf);
+  AddQuickbeltItem('Simbi Amulet', 'Simbi_Amulet_item', qcUseOnSelf);
+  AddQuickbeltItem('Windstorm', 'Windstorm_item', qcUseOnSelf);
+  AddQuickbeltItem('Super armor plates', 'Super_armor_plates_item', qcUseOnSelf);
+  AddQuickbeltItem('Taureau Amulet', 'Taureau_Amulet_item', qcUseOnSelf);
+  AddQuickbeltItem('Thunderstorm', 'Thunderstorm_item', qcUseOnSelf);
+  AddQuickbeltItem('Blackfire', 'Blackfire_item', qcUseOnSelf);
+  AddQuickbeltItem('Layered Armour Plate', 'Layered_Armour_Plate_item', qcUseOnSelf);
+  AddQuickbeltItem('Taureau Talisman', 'Taureau_Talisman_item', qcUseOnSelf);
+  AddQuickbeltItem('Eye of Precision', 'Eye_of_Precision_item', qcUseOnSelf);
+  AddQuickbeltItem('Battlepoint Booster', 'Battlepoint_Booster_item', qcUseOnSelf);
+  AddQuickbeltItem('Coated Armor Plates', 'Coated_Armor_Plates_item', qcUseOnSelf);
+  AddQuickbeltItem('Voodoo Pact', 'Voodoo_Pact_item', qcUseOnSelf);
+  AddQuickbeltItem('Bloodlust', 'Bloodlust_item', qcUseOnSelf);
+  AddQuickbeltItem('Camofire', 'Camofire_item', qcUseOnSelf);
+
+  // ===== USE MISC. ITEMS =====
+  AddQuickbeltItem('Contact Mine', 'Contact_Mine_item', qcMisc);
+  AddQuickbeltItem('The Lamp', 'The_Lamp_item', qcMisc);
+  AddQuickbeltItem('Treasure Ship', 'Treasure_Ship_item', qcMisc);
+  AddQuickbeltItem('Homing Mine', 'Homing_Mine_item', qcMisc);
+  AddQuickbeltItem('Teleportation', 'Teleportation_item', qcMisc);
+  AddQuickbeltItem('Sharkfang Bay Key', 'Sharkfang_Bay_Key_item', qcMisc);
+  AddQuickbeltItem('Hunting Grounds', 'Hunting_Grounds_item', qcMisc);
+  AddQuickbeltItem('Hot Button', 'Hot_Button_item', qcMisc);
+  AddQuickbeltItem('Voodoo Bomb', 'Voodoo_Bomb_item', qcMisc);
+  AddQuickbeltItem('Guildstone', 'Guildstone_item', qcMisc);
+  AddQuickbeltItem('Fortune Cookie', 'Fortune_Cookie_item', qcMisc);
+  AddQuickbeltItem('Voodoo Mine', 'Voodoo_Mine_item', qcMisc);
+  AddQuickbeltItem('Ragna''s Rock', 'Ragnas_Rock_item', qcMisc);
+  AddQuickbeltItem('Treasure Tracker', 'Treasure_Tracker_item', qcMisc);
+  AddQuickbeltItem('Whirlpool', 'Whirlpool_item', qcMisc);
+  AddQuickbeltItem('Medallion of Light', 'Medallion_of_Light_item', qcMisc);
+  AddQuickbeltItem('Pressure Cooker', 'Pressure_Cooker_item', qcMisc);
+  AddQuickbeltItem('Behemoth Medallion', 'Behemoth_Medallion_item', qcMisc);
+  AddQuickbeltItem('Liquid Fire Trap', 'Liquid_Fire_Trap_item', qcMisc);
+  AddQuickbeltItem('Forgotten Love', 'Forgotten_Love_item', qcMisc);
+  AddQuickbeltItem('The Lionheart', 'The_Lionheart_item', qcMisc);
+  AddQuickbeltItem('Chi-Chi Sticks', 'Chi-Chi_Sticks_item', qcMisc);
+  AddQuickbeltItem('Candles', 'Candles_item', qcMisc);
+  AddQuickbeltItem('Dragon Bind', 'Dragon_Bind_item', qcMisc);
+  AddQuickbeltItem('Lost Love', 'Lost_Love_item', qcMisc);
+
+  // ===== BONUS MAP ===== 
+  AddQuickbeltItem('Aquarius', 'Aquarius_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Aries', 'Aries_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Cancer', 'Cancer_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Capricornus', 'Capricornus_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Gemini', 'Gemini_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Leo', 'Leo_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Libra', 'Libra_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Pisces', 'Pisces_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Pumpkin', 'Pumpkin_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Sagittarius', 'Sagittarius_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Scorpio', 'Scorpio_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Snowflake', 'Snowflake_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Taurus', 'Taurus_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Virgo', 'Virgo_bonus_map', qcBonusMap);
+  AddQuickbeltItem('Winter', 'Winter_bonus_map', qcBonusMap);
+
+  LogInfo('LoadQuickbeltItems: ' + IntToStr(QuickbeltItemCount) + ' položiek naèítaných.');
+end;

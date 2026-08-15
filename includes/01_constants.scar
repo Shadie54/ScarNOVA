@@ -53,9 +53,9 @@ const
 
   // Vrecko pre del· (NPC) - pÙvodnÈ hodnoty, zatiaæ bez nahl·senÈho problÈmu
   CANNON_POCKET_INNER_X = 30;
-  CANNON_POCKET_OFFSET_X = 350;
+  CANNON_POCKET_OFFSET_X = 150;
   CANNON_POCKET_INNER_Y = 18;
-  CANNON_POCKET_OFFSET_Y = 320;
+  CANNON_POCKET_OFFSET_Y = 120;
   
   ISLAND_DANGER_RADIUS_X = 20;   // TODO: doladiù podæa re·lneho dostrelu
   ISLAND_DANGER_RADIUS_Y = 15;   // TODO: doladiù podæa re·lneho dostrelu 
@@ -167,4 +167,5 @@ const
   BONUSMAP_DISTANCE_SAFETY_MARGIN_PX = 10;    // rezerva okolo hranice dostrelu (px na minimape)
 
   MAX_QUICKBELT_ENTRIES = 10;               // max poËet BM v Quickbelt zozname (sloty 0-9)   
+  MAX_QB_ITEMS = 200;                       // strop poËtu poloûiek v master zozname Quickbelt itemov
   BONUSMAP_MOVE_PIXEL_DISTANCE = 250;   // vzdialenosù klikacieho bodu od stredu seamap pri ˙stupovom pohybe (analog nemeckÈho pixeldistance=120-140, upravenÈ na n·ö seamap priestor)
