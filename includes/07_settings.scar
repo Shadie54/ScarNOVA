@@ -41,7 +41,7 @@ begin
   for i := 1 to list.ItemCount do
   begin
     WriteINI(section, 'Item' + IntToStr(i), list.ItemNames[i], path);
-    WriteINI(section, 'Enabled' + IntToStr(i), BoolToIniStr(list.ChkItems[i].Checked), path);
+    WriteINI(section, 'Enabled' + IntToStr(i), BoolToIniStr(list.RowEnabled[i]), path);
   end;
 end;
 
@@ -87,10 +87,14 @@ end;
 // zodpovedajúce UI riadky (checkbox + label + remove tlaèidlo).
 // OnRemoveClick = per-záložkový handler (rovnaký ako pri DynListAddItem).
 // -----------------------------------------------------------------------------
+// POZNAMKA: kontrolky uz nevytvarame (list.ScrollBox neexistuje - nahradene
+// poolom v 06_configform.scar). LoadDynList teraz len napåòa DATA
+// (ItemNames/ItemChecked) - samotne prekreslenie do pool kontroliek
+// robí DynListReposition (volana na konci).
 procedure LoadDynList(var list: TDynList; section, path: string;
                       OnRemoveClick: TNotifyEvent);
 var
-  cnt, i, y: integer;
+  cnt, i: integer;
   variantName: string;
   isEnabled: boolean;
   isValidVariant: boolean;
@@ -130,33 +134,14 @@ begin
 
     list.ItemCount := list.ItemCount + 1;
     list.ItemNames[list.ItemCount] := variantName;
-    y := DYN_LIST_TOP + (list.ItemCount - 1) * DYN_ITEM_HEIGHT;
+    list.RowEnabled[list.ItemCount] := isEnabled;
 
-    list.ChkItems[list.ItemCount] := TCheckBox.Create(ConfigForm.Form1);
-    with list.ChkItems[list.ItemCount] do
-    begin
-      Parent := list.ScrollBox; Left := DYN_LIST_LEFT; Top := y; Width := 20; Height := 17;
-      Caption := '';
-      Checked := isEnabled;
-      if isEnabled then State := cbChecked else State := cbUnchecked;
-    end;
-
-    list.LblItems[list.ItemCount] := TLabel.Create(ConfigForm.Form1);
-    with list.LblItems[list.ItemCount] do
-    begin
-      Parent := list.ScrollBox; Left := DYN_LIST_LEFT + 22; Top := y + 2;
-      Caption := VariantNameToLabel(variantName);
-    end;
-
-    list.BtnRemove[list.ItemCount] := TButton.Create(ConfigForm.Form1);
-    with list.BtnRemove[list.ItemCount] do
-    begin
-      Parent := list.ScrollBox; Left := 280; Top := y; Width := 25; Height := 20;
-      Caption := 'X'; OnClick := OnRemoveClick;
-    end;
+    // Loadout default - plne napojenie na INI perzistenciu prichadza v Kroku 6
+    list.Loadouts[list.ItemCount].VariantName := variantName;
   end;
 
-  list.LblStatus.Caption := 'Položiek: ' + IntToStr(list.ItemCount);
+  list.PageIndex := 0;
+  DynListReposition(list);
   LogInfo('LoadDynList [' + section + ']: naèítaných ' + IntToStr(list.ItemCount) + ' položiek.');
 end;
 

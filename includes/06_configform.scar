@@ -6,20 +6,51 @@
 // =============================================================================
 
 type
+  // Pomocny typ - 10 item-checkboxov (QB itemy) na jeden riadok NPC/Monster/Loot.
+  TLoadoutItemChecks = array[1..10] of TCheckBox;
+
   TDynList = record
     Tab: TTabSheet;
-    ScrollBox: TScrollBox;
+
+    // NAHRADA za ScrollBox (nespolahlivy pri manualnom scrolli na Win32,
+    // overene testovaním mimo projektu) - fixny panel + strankovanie.
+    DividerLine: TPanel;   // tenka vizualna oddelovacia ciara nad ListPanel
+    ListPanel: TPanel;
+    BtnPageUp: TButton;
+    BtnPageDown: TButton;
+    LblPageInfo: TLabel;
+    PageIndex: integer;
+    PageSize: integer;   // dopocitane pri inicializacii z vysky panelu
+
     CmbVariants: TComboBox;
     CmbEvent: TComboBox;
     LblEvent: TLabel;
     EdtSearch: TEdit;
+    CmbAmmoTop: TComboBox;               // municia - predvyplnenie pre nove NPC
+    ChkItemTop: TLoadoutItemChecks;       // itemy z Quickbeltu - predvyplnenie (pool, indexovany QB slotom)
     BtnAdd: TButton;
     LblStatus: TLabel;
 
-    ChkItems: array[1..MAX_DYN_ITEMS] of TCheckBox;
+    // POOL - vytvoreny RAZ pri inicializacii, kontrolky sa uz nikdy
+    // nevytvaraju/nenicia za behu. Pool slot i je VZDY viazany na
+    // data index i (kym i <= ItemCount) - ziadne presuvanie objektov.
+    ChkRowEnabled: array[1..MAX_DYN_ITEMS] of TCheckBox;   // premenovane z ChkItems
     LblItems: array[1..MAX_DYN_ITEMS] of TLabel;
     BtnRemove: array[1..MAX_DYN_ITEMS] of TButton;
+
+    // POOL - TTargetLoadout UI (Faza A, pozri ARCHITECTURE.md)
+    ChkSteal: array[1..MAX_DYN_ITEMS] of TCheckBox;
+    ChkBoard: array[1..MAX_DYN_ITEMS] of TCheckBox;
+    ChkFollow: array[1..MAX_DYN_ITEMS] of TCheckBox;
+    ChkBastion: array[1..MAX_DYN_ITEMS] of TCheckBox;
+    CmbAmmo: array[1..MAX_DYN_ITEMS] of TComboBox;
+    ChkQBItem: array[1..MAX_DYN_ITEMS] of TLoadoutItemChecks;
+
+    // DATA - ciste hodnoty bez referencii na objekty. Bezpecne sa
+    // posuvaju pri mazani (ItemNames[j] := ItemNames[j+1] a pod.).
     ItemNames: array[1..MAX_DYN_ITEMS] of string;
+    RowEnabled: array[1..MAX_DYN_ITEMS] of boolean;        // premenovane z ItemChecked
+    Loadouts: array[1..MAX_DYN_ITEMS] of TTargetLoadout;
     ItemCount: integer;
 
     Category: THuntCategory;
@@ -119,6 +150,23 @@ type
     BMList: TBonusMapListUI;
   end;
 
+const
+  // Rozmery riadku TTargetLoadout (Faza A) - fixna vyska pocitajuca vzdy
+  // s worst-case 2 pod-riadkami itemov (max 10 QB itemov / 5 na pod-riadok),
+  // aj ked konkretne NPC ma menej - zjednodusuje vypocet pozicie v poole
+  // (pozri poucenia z testovania mimo projektu, ARCHITECTURE.md).
+  LOADOUT_ROW_HEIGHT = 78;
+  LOADOUT_SUBROW1_Y = 0;    // checkbox+meno+Steal/Board/Follow/Bastion+municia+delete
+  LOADOUT_SUBROW2_Y = 26;   // itemy 1-5
+  LOADOUT_SUBROW3_Y = 50;   // itemy 6-10
+  LOADOUT_ITEM_WIDTH = 135;
+
+  // Horny panel - box pre predvyplnenie itemov noveho NPC (zive z Quickbeltu)
+  TOP_ITEMBOX_TOP = 85;
+  TOP_ITEMBOX_HEIGHT = 50;
+  TOP_ITEM_WIDTH = 135;
+  LISTPANEL_TOP = 140;      // posunute nizsie kvoli TOP_ITEMBOX
+
 var
   ConfigForm: TConfigForm;
 
@@ -130,6 +178,14 @@ procedure SaveSettingsFromConfig; forward;
 procedure SetTargetEnabled(variantName: string; enabled: boolean); forward;
 procedure SetTargetPriority(variantName: string; priority: integer); forward;
 procedure BuildTargetSearchOrder; forward;
+
+// Forward deklarácie (DynList procedúry definované nižšie v tomto súbore,
+// ale potrebné skôr v RefreshAllDynListsFromQB - sekcia QUICKBELT je
+// pred sekciou DYNLIST v poradí súboru)
+procedure DynListRebuildAmmoTop(var list: TDynList); forward;
+procedure DynListRebuildItemTop(var list: TDynList); forward;
+procedure DynListRefreshAllRowsAmmoCombo(var list: TDynList); forward;
+procedure DynListReposition(var list: TDynList); forward;
 
 // =============================================================================
 // HELPER FUNKCIE
@@ -277,6 +333,27 @@ begin
   ConfigForm.QuickbeltUI.PnlRow[idx].Color := QBCategoryColor(cat);
 end;
 
+// Prekresli horny item-box/municiu aj vsetky existujuce riadky vo
+// VSETKYCH troch DynList zalozkach (NPC/Monsters/Loot) - "B) Live
+// refresh", odsuhlaseny dizajn (pozri konverzaciu).
+procedure RefreshAllDynListsFromQB;
+begin
+  DynListRebuildAmmoTop(ConfigForm.NPCList);
+  DynListRebuildItemTop(ConfigForm.NPCList);
+  DynListRefreshAllRowsAmmoCombo(ConfigForm.NPCList);
+  DynListReposition(ConfigForm.NPCList);
+
+  DynListRebuildAmmoTop(ConfigForm.MonstersList);
+  DynListRebuildItemTop(ConfigForm.MonstersList);
+  DynListRefreshAllRowsAmmoCombo(ConfigForm.MonstersList);
+  DynListReposition(ConfigForm.MonstersList);
+
+  DynListRebuildAmmoTop(ConfigForm.LootList);
+  DynListRebuildItemTop(ConfigForm.LootList);
+  DynListRefreshAllRowsAmmoCombo(ConfigForm.LootList);
+  DynListReposition(ConfigForm.LootList);
+end;
+
 procedure QBCategoryChange(Sender: TObject);
 var i: integer;
 begin
@@ -285,9 +362,15 @@ begin
     if Sender = ConfigForm.QuickbeltUI.CmbCategory[i] then
     begin
       QBRowRefresh(i);
+      RefreshAllDynListsFromQB;
       Exit;
     end;
   end;
+end;
+
+procedure QBItemChange(Sender: TObject);
+begin
+  RefreshAllDynListsFromQB;
 end;
 
 procedure QBResetClick(Sender: TObject);
@@ -386,6 +469,7 @@ begin
       Parent := qb.PnlRow[i]; Left := 120; Top := 4; Width := 170; Height := 21;
       Style := csDropDownList;
       Enabled := false;
+      OnChange := @QBItemChange;
     end;
 
     qb.BtnMore[i] := TButton.Create(ConfigForm.Form1);
@@ -409,6 +493,49 @@ end;
 // =============================================================================
 // DYNLIST PROCEDÚRY (zdie¾ané pre všetky 3 záložky)
 // =============================================================================
+
+function IsQBItemCategory(cat: TQuickbeltCategory): boolean;
+begin
+  Result := (cat = qcUseOnSelf) or (cat = qcUseOnOthers) or (cat = qcMisc);
+end;
+
+function IsQBAmmoCategory(cat: TQuickbeltCategory): boolean;
+begin
+  Result := (cat = qcAmmo) or (cat = qcHarpoon);
+end;
+
+// Vrati ci Config.QB.Slots[slotIdx] je pouzity item-slot (ma priradeny
+// identifikator a patri do item-kategorie). Cita priamo z Config.QB,
+// ktore je zive aktualizovane cez ShowConfigForm este pred zavretim
+// formulara - ale kedze potrebujeme CITAT PRIEBEZNE (live, pocas otvoreneho
+// formulara), musime citat priamo z UI comboboxov Quickbelt zalozky.
+function QBSlotItemName(slotIdx: integer): string;
+var catIdx, itemIdx: integer;
+begin
+  Result := '';
+  catIdx := ConfigForm.QuickbeltUI.CmbCategory[slotIdx].ItemIndex;
+  if catIdx <= 0 then Exit;
+  if not IsQBItemCategory(QBCategoryOrder[catIdx]) then Exit;
+
+  itemIdx := ConfigForm.QuickbeltUI.CmbItem[slotIdx].ItemIndex;
+  if itemIdx <= 0 then Exit;
+
+  Result := ConfigForm.QuickbeltUI.CmbItem[slotIdx].Items[itemIdx];
+end;
+
+function QBSlotAmmoLabel(slotIdx: integer): string;
+var catIdx, itemIdx: integer;
+begin
+  Result := '';
+  catIdx := ConfigForm.QuickbeltUI.CmbCategory[slotIdx].ItemIndex;
+  if catIdx <= 0 then Exit;
+  if not IsQBAmmoCategory(QBCategoryOrder[catIdx]) then Exit;
+
+  itemIdx := ConfigForm.QuickbeltUI.CmbItem[slotIdx].ItemIndex;
+  if itemIdx <= 0 then Exit;
+
+  Result := 'Slot ' + IntToStr(slotIdx) + ': ' + ConfigForm.QuickbeltUI.CmbItem[slotIdx].Items[itemIdx];
+end;
 
 procedure DynListBuildMaster(var list: TDynList);
 var
@@ -514,80 +641,252 @@ begin
     list.CmbVariants.ItemIndex := 0;
 end;
 
-procedure DynListRepositionItems(var list: TDynList; startFrom: integer);
-var i, y: integer;
+// Naplni CmbAmmoTop zo zivych Config.QB.Slots (cita priamo z UI Quickbelt
+// tabu - pozri QBSlotAmmoLabel). Vola sa pri inicializacii a pri kazdej
+// zmene na Quickbelt tabe (live refresh).
+procedure DynListRebuildAmmoTop(var list: TDynList);
+var i: integer; lbl: string;
 begin
-  for i := startFrom to list.ItemCount do
+  list.CmbAmmoTop.Items.Clear;
+  for i := 1 to 10 do
   begin
-    y := DYN_LIST_TOP + (i - 1) * DYN_ITEM_HEIGHT;
-    list.ChkItems[i].Top := y;
-    list.ChkItems[i].Left := DYN_LIST_LEFT;
-    list.LblItems[i].Top := y + 2;
-    list.LblItems[i].Left := DYN_LIST_LEFT + 22;
-    list.BtnRemove[i].Top := y;
-    list.BtnRemove[i].Left := 280;
+    lbl := QBSlotAmmoLabel(i);
+    if lbl <> '' then
+      list.CmbAmmoTop.Items.Add(lbl);
+  end;
+
+  if list.CmbAmmoTop.Items.Count > 0 then
+    list.CmbAmmoTop.ItemIndex := 0
+  else
+    list.CmbAmmoTop.Items.Add('-- Ziadna municia --');
+end;
+
+// Prepozicuje/premenuje/skryje horny item-checklist (pool indexovany
+// QB slotom 1..10) podla aktualneho zive citaneho stavu Quickbeltu.
+procedure DynListRebuildItemTop(var list: TDynList);
+var i, x: integer; itemName: string;
+begin
+  x := DYN_LIST_LEFT;
+  for i := 1 to 10 do
+  begin
+    itemName := QBSlotItemName(i);
+    if itemName <> '' then
+    begin
+      list.ChkItemTop[i].Left := x;
+      list.ChkItemTop[i].Caption := itemName;
+      list.ChkItemTop[i].Visible := true;
+      x := x + TOP_ITEM_WIDTH;
+    end
+    else
+      list.ChkItemTop[i].Visible := false;
   end;
 end;
 
-// Kompletne zrusi a znovu vytvori ScrollBox po zmazani polozky.
-// DOVOD (overene testovanim mimo projektu): manualne (mysou) scrollovanie
-// posuva child kontrolky na Win32 natívne (ScrollWindowEx), mimo evidencie
-// LCL. Po nasledujucom mazani/repozicovani VertScrollBar.Position ani
-// zmena Height/Visible spolahlivo neresetuju scroll - vzdy ostavala
-// medzera hore, ak sa mazalo mimo aktualne viditelnej oblasti. Jedine
-// spolahlive riesenie je scrollbox kompletne zrusit a vytvorit znova
-// (nova instancia = zaruceny nulovy scroll offset). Prebliknutie pri
-// mazani je akceptovany kompromis (potvrdene, funguje bez padu).
-procedure DynListRecreateScrollBox(var list: TDynList);
+function DynListPageCount(var list: TDynList): integer;
+begin
+  if list.ItemCount = 0 then
+    Result := 1
+  else
+    Result := ((list.ItemCount - 1) div list.PageSize) + 1;
+end;
+
+procedure DynListHideSlot(var list: TDynList; idx: integer);
+var j: integer;
+begin
+  list.ChkRowEnabled[idx].Visible := false;
+  list.LblItems[idx].Visible := false;
+  list.BtnRemove[idx].Visible := false;
+
+  list.ChkSteal[idx].Visible := false;
+  list.ChkBoard[idx].Visible := false;
+  list.ChkFollow[idx].Visible := false;
+  list.ChkBastion[idx].Visible := false;
+  list.CmbAmmo[idx].Visible := false;
+  for j := 1 to 10 do
+    list.ChkQBItem[idx][j].Visible := false;
+end;
+
+// Prejde VSETKY pool sloty (1..MAX_DYN_ITEMS). Sloty patriace realnym
+// polozkam NA AKTUALNEJ STRANKE dostanu spravnu poziciu/obsah z DAT
+// (ItemNames/ItemChecked) a Visible:=true. Vsetko ostatne (nad ItemCount,
+// alebo mimo aktualnej stranky) je Visible:=false. Ziadny scroll,
+// ziadne vytvaranie/nicenie objektov.
+// Kopiruje CmbAmmoTop.Items do CmbAmmo[idx] (nie len jednu polozku -
+// overena oprava z testovania, pozri konverzaciu). Zachova aktualny
+// vyber ak zodpovedajuci text stale existuje v novom zozname.
+procedure DynListRefreshRowAmmoCombo(var list: TDynList; idx: integer);
+var prevText: string; newIdx: integer;
+begin
+  prevText := '';
+  if list.CmbAmmo[idx].ItemIndex >= 0 then
+    prevText := list.CmbAmmo[idx].Items[list.CmbAmmo[idx].ItemIndex];
+
+  list.CmbAmmo[idx].Items.Assign(list.CmbAmmoTop.Items);
+
+  newIdx := list.CmbAmmo[idx].Items.IndexOf(prevText);
+  if newIdx >= 0 then
+    list.CmbAmmo[idx].ItemIndex := newIdx
+  else
+    list.CmbAmmo[idx].ItemIndex := 0;
+end;
+
+procedure DynListRefreshAllRowsAmmoCombo(var list: TDynList);
 var i: integer;
 begin
   for i := 1 to list.ItemCount do
-  begin
-    list.ChkItems[i].Parent := nil;
-    list.LblItems[i].Parent := nil;
-    list.BtnRemove[i].Parent := nil;
-  end;
+    DynListRefreshRowAmmoCombo(list, i);
+end;
 
-  list.ScrollBox.Free;
+// Prepozicuje/premenuje/skryje item-checkboxy JEDNEHO riadku podla
+// zivych QB dat. Checked stav sa berie z Loadouts[idx].ItemSlots[slot]
+// (perzistentne per riadok, nezavisle od toho ci je slot momentalne
+// zobrazeny v hornom paneli).
+// POZOR: pozicia sa musi pocitat podla priebezneho poctu REALNE
+// vyplnenych itemov (matchCount), nie podla absolutneho cisla QB slotu
+// (i) - inak vznikaju medzery/nespravne zarovnanie ak su niektore sloty
+// medzi vyplnenymi prazdne (napr. sloty 6,7,8 prazdne, item az v 9 -
+// bez tejto opravy by skocil na poziciu vypocitanu z "9", nie hned za
+// posledny zobrazeny item).
+procedure DynListRefreshRowItemChecklist(var list: TDynList; idx: integer; rowTop: integer);
+var i, matchCount, x: integer; itemName: string;
+begin
+  matchCount := 0;
+  x := DYN_LIST_LEFT + 22;
 
-  list.ScrollBox := TScrollBox.Create(ConfigForm.Form1);
-  with list.ScrollBox do
+  for i := 1 to 10 do
   begin
-    Parent := list.Tab; Left := 5; Top := 90; Width := 375; Height := 360;
-  end;
+    itemName := QBSlotItemName(i);
+    if itemName <> '' then
+    begin
+      matchCount := matchCount + 1;
 
-  for i := 1 to list.ItemCount do
-  begin
-    list.ChkItems[i].Parent := list.ScrollBox;
-    list.LblItems[i].Parent := list.ScrollBox;
-    list.BtnRemove[i].Parent := list.ScrollBox;
+      if matchCount <= 5 then
+      begin
+        list.ChkQBItem[idx][i].Left := DYN_LIST_LEFT + 22 + (matchCount - 1) * LOADOUT_ITEM_WIDTH;
+        list.ChkQBItem[idx][i].Top := rowTop + LOADOUT_SUBROW2_Y;
+      end
+      else
+      begin
+        list.ChkQBItem[idx][i].Left := DYN_LIST_LEFT + 22 + (matchCount - 6) * LOADOUT_ITEM_WIDTH;
+        list.ChkQBItem[idx][i].Top := rowTop + LOADOUT_SUBROW3_Y;
+      end;
+
+      list.ChkQBItem[idx][i].Caption := itemName;
+      list.ChkQBItem[idx][i].Checked := list.Loadouts[idx].ItemSlots[i];
+      list.ChkQBItem[idx][i].Visible := true;
+    end
+    else
+      list.ChkQBItem[idx][i].Visible := false;
   end;
 end;
 
+procedure DynListReposition(var list: TDynList);
+var
+  i, firstIdx, lastIdx, slotInPage, y: integer;
+begin
+  firstIdx := list.PageIndex * list.PageSize + 1;
+  lastIdx := firstIdx + list.PageSize - 1;
+
+  for i := 1 to MAX_DYN_ITEMS do
+  begin
+    if i > list.ItemCount then
+    begin
+      DynListHideSlot(list, i);
+      Continue;
+    end;
+
+    if (i >= firstIdx) and (i <= lastIdx) then
+    begin
+      slotInPage := i - firstIdx;
+      y := DYN_LIST_TOP + slotInPage * LOADOUT_ROW_HEIGHT;
+
+      // Pod-riadok 1: enable checkbox + meno + Steal/Board/Follow/Bastion + Ammo + delete
+      list.ChkRowEnabled[i].Top := y + LOADOUT_SUBROW1_Y;
+      list.ChkRowEnabled[i].Left := DYN_LIST_LEFT;
+      list.ChkRowEnabled[i].Checked := list.RowEnabled[i];
+      if list.RowEnabled[i] then
+        list.ChkRowEnabled[i].State := cbChecked
+      else
+        list.ChkRowEnabled[i].State := cbUnchecked;
+      list.ChkRowEnabled[i].Visible := true;
+
+      list.LblItems[i].Top := y + LOADOUT_SUBROW1_Y + 2;
+      list.LblItems[i].Left := DYN_LIST_LEFT + 22;
+      list.LblItems[i].Caption := VariantNameToLabel(list.ItemNames[i]);
+      list.LblItems[i].Visible := true;
+
+      list.ChkSteal[i].Top := y + LOADOUT_SUBROW1_Y;
+      list.ChkSteal[i].Left := 165;
+      list.ChkSteal[i].Checked := list.Loadouts[i].AllowSteal;
+      list.ChkSteal[i].Visible := true;
+
+      list.ChkBoard[i].Top := y + LOADOUT_SUBROW1_Y;
+      list.ChkBoard[i].Left := 223;
+      list.ChkBoard[i].Checked := list.Loadouts[i].AllowBoard;
+      list.ChkBoard[i].Visible := true;
+
+      list.ChkFollow[i].Top := y + LOADOUT_SUBROW1_Y;
+      list.ChkFollow[i].Left := 283;
+      list.ChkFollow[i].Checked := list.Loadouts[i].AllowFollow;
+      list.ChkFollow[i].Visible := true;
+
+      list.ChkBastion[i].Top := y + LOADOUT_SUBROW1_Y;
+      list.ChkBastion[i].Left := 345;
+      list.ChkBastion[i].Checked := list.Loadouts[i].AllowBastion;
+      list.ChkBastion[i].Visible := true;
+
+      // Municia - ziva kopia CmbAmmoTop.Items (rovnaky vzor ako v teste),
+      // zachova aktualny vyber ak stale existuje.
+      DynListRefreshRowAmmoCombo(list, i);
+      list.CmbAmmo[i].Top := y + LOADOUT_SUBROW1_Y - 2;
+      list.CmbAmmo[i].Left := 410;
+      list.CmbAmmo[i].Visible := true;
+
+      list.BtnRemove[i].Top := y + LOADOUT_SUBROW1_Y - 2;
+      list.BtnRemove[i].Left := 700;
+      list.BtnRemove[i].Visible := true;
+
+      // Pod-riadky 2+3 (itemy) - zive z Config.QB, stav (checked) z
+      // Loadouts[i].ItemSlots[slot] (perzistentne per riadok).
+      DynListRefreshRowItemChecklist(list, i, y);
+    end
+    else
+      DynListHideSlot(list, i);
+  end;
+
+  list.BtnPageUp.Enabled := list.PageIndex > 0;
+  list.BtnPageDown.Enabled := list.PageIndex < (DynListPageCount(list) - 1);
+  list.LblPageInfo.Caption := 'Str. ' + IntToStr(list.PageIndex + 1) + '/' + IntToStr(DynListPageCount(list));
+  list.LblStatus.Caption := 'Položiek: ' + IntToStr(list.ItemCount);
+end;
+
+// Posuva LEN DATA (ziadne referencie na objekty) - bezpecne, ziadne
+// aliasovanie pool kontroliek medzi slotmi (povodna pricina "duchov").
 procedure DynListRemoveAtIndex(var list: TDynList; idx: integer);
 var i: integer;
 begin
   if (idx < 1) or (idx > list.ItemCount) then
     Exit;
 
-  list.ChkItems[idx].Visible := false;
-  list.LblItems[idx].Visible := false;
-  list.BtnRemove[idx].Visible := false;
-
   for i := idx to list.ItemCount - 1 do
   begin
-    list.ChkItems[i] := list.ChkItems[i + 1];
-    list.LblItems[i] := list.LblItems[i + 1];
-    list.BtnRemove[i] := list.BtnRemove[i + 1];
     list.ItemNames[i] := list.ItemNames[i + 1];
+    list.RowEnabled[i] := list.RowEnabled[i + 1];
+    list.Loadouts[i] := list.Loadouts[i + 1];
   end;
 
   list.ItemCount := list.ItemCount - 1;
-  DynListRepositionItems(list, idx);
-  DynListRecreateScrollBox(list);
-  list.LblStatus.Caption := 'Položiek: ' + IntToStr(list.ItemCount);
+
+  if list.PageIndex > (DynListPageCount(list) - 1) then
+    list.PageIndex := DynListPageCount(list) - 1;
+  if list.PageIndex < 0 then
+    list.PageIndex := 0;
+
+  DynListReposition(list);
 end;
 
+// Hlada Sender medzi pool tlacidlami 1..ItemCount - pool slot i JE VZDY
+// totozny s data indexom i, bez ohladu na to, ci je prave viditelny.
 procedure DynListRemoveClick(var list: TDynList; Sender: TObject);
 var i: integer;
 begin
@@ -601,10 +900,105 @@ begin
   end;
 end;
 
+// Zapise aktualny stav checkboxu spat do DAT (ItemChecked). Nutne,
+// pretoze pool slot sa pri prelistovani stranok prepisuje inym obsahom -
+// .Checked na kontrolke uz nie je spolahlivy zdroj pravdy, len ItemChecked[].
+procedure DynListItemCheckClick(var list: TDynList; Sender: TObject);
+var i: integer;
+begin
+  for i := 1 to list.ItemCount do
+  begin
+    if Sender = list.ChkRowEnabled[i] then
+    begin
+      list.RowEnabled[i] := list.ChkRowEnabled[i].Checked;
+      Exit;
+    end;
+  end;
+end;
+
+// Zapisuje Steal/Board/Follow/Bastion zmeny spat do Loadouts[i].
+procedure DynListLoadoutFlagClick(var list: TDynList; Sender: TObject);
+var i: integer;
+begin
+  for i := 1 to list.ItemCount do
+  begin
+    if Sender = list.ChkSteal[i] then
+    begin
+      list.Loadouts[i].AllowSteal := list.ChkSteal[i].Checked;
+      Exit;
+    end;
+    if Sender = list.ChkBoard[i] then
+    begin
+      list.Loadouts[i].AllowBoard := list.ChkBoard[i].Checked;
+      Exit;
+    end;
+    if Sender = list.ChkFollow[i] then
+    begin
+      list.Loadouts[i].AllowFollow := list.ChkFollow[i].Checked;
+      Exit;
+    end;
+    if Sender = list.ChkBastion[i] then
+    begin
+      list.Loadouts[i].AllowBastion := list.ChkBastion[i].Checked;
+      Exit;
+    end;
+  end;
+end;
+
+// Zapisuje zmenu municie v riadku spat do Loadouts[i].AmmoSlotIndex.
+procedure DynListRowAmmoChange(var list: TDynList; Sender: TObject);
+var i: integer;
+begin
+  for i := 1 to list.ItemCount do
+  begin
+    if Sender = list.CmbAmmo[i] then
+    begin
+      if list.CmbAmmo[i].ItemIndex >= 0 then
+        list.Loadouts[i].AmmoSlotIndex := list.CmbAmmo[i].ItemIndex + 1
+      else
+        list.Loadouts[i].AmmoSlotIndex := 0;
+      Exit;
+    end;
+  end;
+end;
+
+// Zapisuje zaskrtnutie/odskrtnutie itemu priamo v riadku spat do
+// Loadouts[i].ItemSlots[slot]. Musime prejst 10 QB slotov pre kazde
+// NPC (nie len viditelne) - hladame Sender medzi vsetkymi.
+procedure DynListRowItemCheckClick(var list: TDynList; Sender: TObject);
+var i, j: integer;
+begin
+  for i := 1 to list.ItemCount do
+  begin
+    for j := 1 to 10 do
+    begin
+      if Sender = list.ChkQBItem[i][j] then
+      begin
+        list.Loadouts[i].ItemSlots[j] := list.ChkQBItem[i][j].Checked;
+        Exit;
+      end;
+    end;
+  end;
+end;
+
+procedure DynListPageUpClick(var list: TDynList);
+begin
+  if list.PageIndex > 0 then
+    list.PageIndex := list.PageIndex - 1;
+  DynListReposition(list);
+end;
+
+procedure DynListPageDownClick(var list: TDynList);
+begin
+  if list.PageIndex < (DynListPageCount(list) - 1) then
+    list.PageIndex := list.PageIndex + 1;
+  DynListReposition(list);
+end;
+
 procedure DynListAddItem(var list: TDynList; OnRemoveClick: TNotifyEvent);
 var
   selectedLabel, variantName: string;
-  y, i: integer;
+  i, j: integer;
   alreadyAdded: boolean;
 begin
   if list.CmbVariants.ItemIndex < 0 then
@@ -632,40 +1026,134 @@ begin
 
   list.ItemCount := list.ItemCount + 1;
   list.ItemNames[list.ItemCount] := variantName;
-  y := DYN_LIST_TOP + (list.ItemCount - 1) * DYN_ITEM_HEIGHT;
+  list.RowEnabled[list.ItemCount] := true;
 
-  list.ChkItems[list.ItemCount] := TCheckBox.Create(ConfigForm.Form1);
-  with list.ChkItems[list.ItemCount] do
+  // Default TTargetLoadout pre novy riadok - Steal/Board/Follow/Bastion
+  // vzdy vypnute (Faza A: bez realnej logiky), ale municia a itemy sa
+  // PREDVYPLNIA z aktualneho vyberu horneho panela ("Snapshot pri
+  // pridani" - odsuhlaseny dizajn, ARCHITECTURE.md).
+  list.Loadouts[list.ItemCount].VariantName := variantName;
+  list.Loadouts[list.ItemCount].AllowSteal := false;
+  list.Loadouts[list.ItemCount].AllowBoard := false;
+  list.Loadouts[list.ItemCount].AllowFollow := false;
+  list.Loadouts[list.ItemCount].AllowBastion := false;
+
+  if list.CmbAmmoTop.ItemIndex >= 0 then
+    list.Loadouts[list.ItemCount].AmmoSlotIndex := list.CmbAmmoTop.ItemIndex + 1
+  else
+    list.Loadouts[list.ItemCount].AmmoSlotIndex := 0;
+
+  for j := 1 to 10 do
+    list.Loadouts[list.ItemCount].ItemSlots[j] := list.ChkItemTop[j].Visible and list.ChkItemTop[j].Checked;
+
+  list.PageIndex := DynListPageCount(list) - 1;  // preskoc na stranku s novou polozkou
+  DynListReposition(list);
+end;
+
+// Vytvori CELY pool (MAX_DYN_ITEMS x 3 kontrolky) RAZ, vsetko skryte.
+// OnRemoveClick/OnItemCheckClick su per-tab wrappery (rovnaky vzor ako
+// existujuce OnAddClick/OnSearchChange), priradene VSETKYM slotom naraz.
+procedure DynListCreatePool(var list: TDynList; OnRemoveClick: TNotifyEvent;
+                             OnItemCheckClick: TNotifyEvent;
+                             OnLoadoutFlagClick: TNotifyEvent;
+                             OnRowAmmoChange: TNotifyEvent;
+                             OnRowItemCheckClick: TNotifyEvent);
+var i, j: integer;
+begin
+  for i := 1 to MAX_DYN_ITEMS do
   begin
-    Parent := list.ScrollBox; Left := DYN_LIST_LEFT; Top := y; Width := 20; Height := 17;
-    Caption := ''; Checked := true; State := cbChecked;
-  end;
+    list.ChkRowEnabled[i] := TCheckBox.Create(ConfigForm.Form1);
+    with list.ChkRowEnabled[i] do
+    begin
+      Parent := list.ListPanel; Width := 20; Height := 17;
+      Caption := ''; Visible := false;
+      OnClick := OnItemCheckClick;
+    end;
 
-  list.LblItems[list.ItemCount] := TLabel.Create(ConfigForm.Form1);
-  with list.LblItems[list.ItemCount] do
-  begin
-    Parent := list.ScrollBox; Left := DYN_LIST_LEFT + 22; Top := y + 2;
-    Caption := VariantNameToLabel(variantName);
-  end;
+    list.LblItems[i] := TLabel.Create(ConfigForm.Form1);
+    with list.LblItems[i] do
+    begin
+      Parent := list.ListPanel; Width := 130; Visible := false;
+    end;
 
-  list.BtnRemove[list.ItemCount] := TButton.Create(ConfigForm.Form1);
-  with list.BtnRemove[list.ItemCount] do
-  begin
-    Parent := list.ScrollBox; Left := 280; Top := y; Width := 25; Height := 20;
-    Caption := 'X'; OnClick := OnRemoveClick;
-  end;
+    list.ChkSteal[i] := TCheckBox.Create(ConfigForm.Form1);
+    with list.ChkSteal[i] do
+    begin
+      Parent := list.ListPanel; Width := 55; Height := 17;
+      Caption := 'Steal'; Visible := false;
+      OnClick := OnLoadoutFlagClick;
+    end;
 
-  list.LblStatus.Caption := 'Položiek: ' + IntToStr(list.ItemCount);
+    list.ChkBoard[i] := TCheckBox.Create(ConfigForm.Form1);
+    with list.ChkBoard[i] do
+    begin
+      Parent := list.ListPanel; Width := 58; Height := 17;
+      Caption := 'Board'; Visible := false;
+      OnClick := OnLoadoutFlagClick;
+    end;
+
+    list.ChkFollow[i] := TCheckBox.Create(ConfigForm.Form1);
+    with list.ChkFollow[i] do
+    begin
+      Parent := list.ListPanel; Width := 58; Height := 17;
+      Caption := 'Follow'; Visible := false;
+      OnClick := OnLoadoutFlagClick;
+    end;
+
+    list.ChkBastion[i] := TCheckBox.Create(ConfigForm.Form1);
+    with list.ChkBastion[i] do
+    begin
+      Parent := list.ListPanel; Width := 60; Height := 17;
+      Caption := 'Bastion'; Visible := false;
+      OnClick := OnLoadoutFlagClick;
+    end;
+
+    list.CmbAmmo[i] := TComboBox.Create(ConfigForm.Form1);
+    with list.CmbAmmo[i] do
+    begin
+      Parent := list.ListPanel; Width := 160; Height := 21;
+      Style := csDropDownList; Visible := false;
+      OnChange := OnRowAmmoChange;
+    end;
+
+    list.BtnRemove[i] := TButton.Create(ConfigForm.Form1);
+    with list.BtnRemove[i] do
+    begin
+      Parent := list.ListPanel; Width := 25; Height := 20;
+      Caption := 'X'; Visible := false;
+      OnClick := OnRemoveClick;
+    end;
+
+    for j := 1 to 10 do
+    begin
+      list.ChkQBItem[i][j] := TCheckBox.Create(ConfigForm.Form1);
+      with list.ChkQBItem[i][j] do
+      begin
+        Parent := list.ListPanel; Width := 130; Height := 17;
+        Visible := false;
+        OnClick := OnRowItemCheckClick;
+      end;
+    end;
+  end;
 end;
 
 procedure DynListInitUI(var list: TDynList; parentTab: TTabSheet;
                         category: THuntCategory;
                         OnAddClick: TNotifyEvent;
-                        OnSearchChange: TNotifyEvent);
+                        OnSearchChange: TNotifyEvent;
+                        OnRemoveClick: TNotifyEvent;
+                        OnItemCheckClick: TNotifyEvent;
+                        OnPageUpClick: TNotifyEvent;
+                        OnPageDownClick: TNotifyEvent;
+                        OnLoadoutFlagClick: TNotifyEvent;
+                        OnRowAmmoChange: TNotifyEvent;
+                        OnRowItemCheckClick: TNotifyEvent);
+var i: integer;
 begin
   list.Category := category;
   list.Tab := parentTab;
   list.ItemCount := 0;
+  list.PageIndex := 0;
 
   list.EdtSearch := TEdit.Create(ConfigForm.Form1);
   with list.EdtSearch do
@@ -711,15 +1199,85 @@ begin
     Caption := 'Položiek: 0';
   end;
 
-  list.ScrollBox := TScrollBox.Create(ConfigForm.Form1);
-  with list.ScrollBox do
+  // Municia (predvyplnenie pre nove NPC) - na hornom riadku vedla NPC dropdownu
+  list.CmbAmmoTop := TComboBox.Create(ConfigForm.Form1);
+  with list.CmbAmmoTop do
   begin
-    Parent := parentTab; Left := 5; Top := 90; Width := 375; Height := 360;
+    Parent := parentTab; Left := 400; Top := 10; Width := 200; Height := 21;
+    Style := csDropDownList;
   end;
+
+  // Item-box (predvyplnenie pre nove NPC) - viditelny orámovaný panel
+  for i := 1 to 10 do
+  begin
+    list.ChkItemTop[i] := TCheckBox.Create(ConfigForm.Form1);
+    with list.ChkItemTop[i] do
+    begin
+      Parent := parentTab; Top := TOP_ITEMBOX_TOP; Width := 130; Height := 17;
+      Visible := false;
+    end;
+  end;
+
+  // Tenka deliaca ciara medzi hornou sekciou (vyhladavanie/municia/itemy)
+  // a samotnym zoznamom NPC riadkov - cisto vizualne oddelenie.
+  list.DividerLine := TPanel.Create(ConfigForm.Form1);
+  with list.DividerLine do
+  begin
+    Parent := parentTab; Left := 5; Top := LISTPANEL_TOP - 8; Width := 740; Height := 2;
+    BevelOuter := bvNone;
+    ParentBackground := false;
+    Color := clGray;
+    Caption := '';
+  end;
+
+  // NAHRADA za ScrollBox - fixny panel + navigacne tlacidla pod nim.
+  // Sirka rozsirena na 740px (Faza A - TTargetLoadout riadky potrebuju
+  // priestor pre Steal/Board/Follow/Bastion + municia dropdown + delete,
+  // pozri ARCHITECTURE.md "Rozmery formulara pri implementacii").
+  // Top posunuty na LISTPANEL_TOP (140) kvoli hornemu item-boxu.
+  list.ListPanel := TPanel.Create(ConfigForm.Form1);
+  with list.ListPanel do
+  begin
+    Parent := parentTab; Left := 5; Top := LISTPANEL_TOP; Width := 740; Height := 280;
+    BevelOuter := bvNone;
+    Caption := '';
+  end;
+
+  list.PageSize := list.ListPanel.Height div LOADOUT_ROW_HEIGHT;
+  if list.PageSize < 1 then
+    list.PageSize := 1;
+
+  list.BtnPageUp := TButton.Create(ConfigForm.Form1);
+  with list.BtnPageUp do
+  begin
+    Parent := parentTab; Left := 5; Top := 425; Width := 70; Height := 23;
+    Caption := '< Predch'; Enabled := false;
+    OnClick := OnPageUpClick;
+  end;
+
+  list.BtnPageDown := TButton.Create(ConfigForm.Form1);
+  with list.BtnPageDown do
+  begin
+    Parent := parentTab; Left := 80; Top := 425; Width := 70; Height := 23;
+    Caption := 'Dalsia >'; Enabled := false;
+    OnClick := OnPageDownClick;
+  end;
+
+  list.LblPageInfo := TLabel.Create(ConfigForm.Form1);
+  with list.LblPageInfo do
+  begin
+    Parent := parentTab; Left := 160; Top := 430;
+    Caption := 'Str. 1/1';
+  end;
+
+  DynListCreatePool(list, OnRemoveClick, OnItemCheckClick, OnLoadoutFlagClick,
+                    OnRowAmmoChange, OnRowItemCheckClick);
 
   DynListBuildMaster(list);
   DynListBuildEventCombo(list);
   DynListFilterCombo(list);
+  DynListRebuildAmmoTop(list);
+  DynListRebuildItemTop(list);
 end;
 
 // =============================================================================
@@ -975,6 +1533,36 @@ begin
   DynListRemoveClick(ConfigForm.NPCList, Sender);
 end;
 
+procedure NPCItemCheckClick(Sender: TObject);
+begin
+  DynListItemCheckClick(ConfigForm.NPCList, Sender);
+end;
+
+procedure NPCLoadoutFlagClick(Sender: TObject);
+begin
+  DynListLoadoutFlagClick(ConfigForm.NPCList, Sender);
+end;
+
+procedure NPCRowAmmoChange(Sender: TObject);
+begin
+  DynListRowAmmoChange(ConfigForm.NPCList, Sender);
+end;
+
+procedure NPCRowItemCheckClick(Sender: TObject);
+begin
+  DynListRowItemCheckClick(ConfigForm.NPCList, Sender);
+end;
+
+procedure NPCPageUpClick(Sender: TObject);
+begin
+  DynListPageUpClick(ConfigForm.NPCList);
+end;
+
+procedure NPCPageDownClick(Sender: TObject);
+begin
+  DynListPageDownClick(ConfigForm.NPCList);
+end;
+
 procedure NPCAddClick(Sender: TObject);
 begin
   DynListAddItem(ConfigForm.NPCList, @NPCRemoveClick);
@@ -988,6 +1576,36 @@ end;
 procedure MonstersRemoveClick(Sender: TObject);
 begin
   DynListRemoveClick(ConfigForm.MonstersList, Sender);
+end;
+
+procedure MonstersItemCheckClick(Sender: TObject);
+begin
+  DynListItemCheckClick(ConfigForm.MonstersList, Sender);
+end;
+
+procedure MonstersLoadoutFlagClick(Sender: TObject);
+begin
+  DynListLoadoutFlagClick(ConfigForm.MonstersList, Sender);
+end;
+
+procedure MonstersRowAmmoChange(Sender: TObject);
+begin
+  DynListRowAmmoChange(ConfigForm.MonstersList, Sender);
+end;
+
+procedure MonstersRowItemCheckClick(Sender: TObject);
+begin
+  DynListRowItemCheckClick(ConfigForm.MonstersList, Sender);
+end;
+
+procedure MonstersPageUpClick(Sender: TObject);
+begin
+  DynListPageUpClick(ConfigForm.MonstersList);
+end;
+
+procedure MonstersPageDownClick(Sender: TObject);
+begin
+  DynListPageDownClick(ConfigForm.MonstersList);
 end;
 
 procedure MonstersAddClick(Sender: TObject);
@@ -1005,6 +1623,35 @@ begin
   DynListRemoveClick(ConfigForm.LootList, Sender);
 end;
 
+procedure LootItemCheckClick(Sender: TObject);
+begin
+  DynListItemCheckClick(ConfigForm.LootList, Sender);
+end;
+
+procedure LootLoadoutFlagClick(Sender: TObject);
+begin
+  DynListLoadoutFlagClick(ConfigForm.LootList, Sender);
+end;
+
+procedure LootRowAmmoChange(Sender: TObject);
+begin
+  DynListRowAmmoChange(ConfigForm.LootList, Sender);
+end;
+
+procedure LootRowItemCheckClick(Sender: TObject);
+begin
+  DynListRowItemCheckClick(ConfigForm.LootList, Sender);
+end;
+
+procedure LootPageUpClick(Sender: TObject);
+begin
+  DynListPageUpClick(ConfigForm.LootList);
+end;
+
+procedure LootPageDownClick(Sender: TObject);
+begin
+  DynListPageDownClick(ConfigForm.LootList);
+end;
 procedure LootAddClick(Sender: TObject);
 begin
   DynListAddItem(ConfigForm.LootList, @LootRemoveClick);
@@ -1134,11 +1781,11 @@ begin
 
     with Form1 do
     begin
-      Left := 350;
+      Left := 250;
       Top := 50;
       Caption := 'SCAR NOVA - Nastavenia';
       ClientHeight := 650;
-      ClientWidth := 420;
+      ClientWidth := 780;
       Color := clWindow;
       Font.Charset := DEFAULT_CHARSET;
       Font.Color := clWindowText;
@@ -1151,7 +1798,7 @@ begin
 
     with PageControl1 do
     begin
-      Parent := Form1; Left := 10; Top := 10; Width := 400; Height := 570;
+      Parent := Form1; Left := 10; Top := 10; Width := 760; Height := 570;
       ActivePage := TabGeneral; TabOrder := 0;
     end;
 
@@ -1302,9 +1949,15 @@ begin
 
     QBInitUI(QuickbeltUI, TabQuickbelt);
 
-    DynListInitUI(NPCList, TabNPC, hcNPC, @NPCAddClick, @NPCSearchChange);
-    DynListInitUI(MonstersList, TabMonsters, hcMonsters, @MonstersAddClick, @MonstersSearchChange);
-    DynListInitUI(LootList, TabLoot, hcLoot, @LootAddClick, @LootSearchChange);
+    DynListInitUI(NPCList, TabNPC, hcNPC, @NPCAddClick, @NPCSearchChange,
+                  @NPCRemoveClick, @NPCItemCheckClick, @NPCPageUpClick, @NPCPageDownClick,
+                  @NPCLoadoutFlagClick, @NPCRowAmmoChange, @NPCRowItemCheckClick);
+    DynListInitUI(MonstersList, TabMonsters, hcMonsters, @MonstersAddClick, @MonstersSearchChange,
+                  @MonstersRemoveClick, @MonstersItemCheckClick, @MonstersPageUpClick, @MonstersPageDownClick,
+                  @MonstersLoadoutFlagClick, @MonstersRowAmmoChange, @MonstersRowItemCheckClick);
+    DynListInitUI(LootList, TabLoot, hcLoot, @LootAddClick, @LootSearchChange,
+                  @LootRemoveClick, @LootItemCheckClick, @LootPageUpClick, @LootPageDownClick,
+                  @LootLoadoutFlagClick, @LootRowAmmoChange, @LootRowItemCheckClick);
 
     // ===================== TAB: BM =====================
 
@@ -1334,7 +1987,7 @@ begin
 
     with Button1 do
     begin
-      Parent := Form1; Left := 145; Top := 590; Width := 131; Height := 29;
+      Parent := Form1; Left := 325; Top := 590; Width := 131; Height := 29;
       Caption := 'START'; ModalResult := mrOk; TabOrder := 1;
     end;
   end;
@@ -1458,15 +2111,15 @@ begin
     TargetBitmaps[i].Enabled := false;
 
   for i := 1 to ConfigForm.NPCList.ItemCount do
-    if ConfigForm.NPCList.ChkItems[i].Checked then
+    if ConfigForm.NPCList.RowEnabled[i] then
       SetTargetEnabled(ConfigForm.NPCList.ItemNames[i], true);
 
   for i := 1 to ConfigForm.MonstersList.ItemCount do
-    if ConfigForm.MonstersList.ChkItems[i].Checked then
+    if ConfigForm.MonstersList.RowEnabled[i] then
       SetTargetEnabled(ConfigForm.MonstersList.ItemNames[i], true);
 
   for i := 1 to ConfigForm.LootList.ItemCount do
-    if ConfigForm.LootList.ChkItems[i].Checked then
+    if ConfigForm.LootList.RowEnabled[i] then
       SetTargetEnabled(ConfigForm.LootList.ItemNames[i], true);
 
   // Priorita variantov pod¾a poradia v zoznamoch
