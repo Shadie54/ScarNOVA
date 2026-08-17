@@ -160,7 +160,21 @@ type
     // Slots[1..9] = klávesy 1-9, Slots[10] = klávesa 0 (ako v hre)
     Slots: array[1..10] of TQuickbeltSlot;
   end;
-  
+
+  // ==========================================================================
+  // TARGET LOADOUT — per-NPC/Monster/Loot nastavenia (Fáza A: UI + dáta)
+  // ==========================================================================
+
+  TTargetLoadout = record
+    VariantName: string;       // väzba na TTargetBitmap.VariantName
+    AllowSteal: boolean;       // placeholder, zatia¾ bez logiky v combat
+    AllowBoard: boolean;       // zatia¾ globálne, toto by urobilo per-NPC
+    AllowFollow: boolean;      // UI vrstva nad SetMobileVariantEnabled
+    AllowBastion: boolean;     // placeholder
+    AmmoSlotIndex: integer;    // 0 = žiadna, 1-10 = index do Config.QB.Slots
+    ItemSlots: array[1..10] of boolean;  // ktoré QB sloty sú aktívne pre toto NPC
+  end;
+
   // =============================================================================
   // KONFIGURÁCIA (sub-recordy pre TBotConfig)
   // =============================================================================
@@ -221,6 +235,10 @@ type
     BM: TQuickbeltConfig;        // NOVÉ
     // Quickbelt (munícia, harpúny, itemy, BM - sloty 0-9)
     QB: TQuickbeltSetup;
+
+    // Per-NPC/Monster/Loot loadouty
+    TargetLoadouts: array[1..60] of TTargetLoadout;
+    TargetLoadoutCount: integer;
 
     // Sub-nastavenia
     Keys: TKeyBindings;

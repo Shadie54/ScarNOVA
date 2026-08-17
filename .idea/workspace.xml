@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="9042be75-80cf-4fd4-9238-3d1a1c8f702b" name="Changes" comment="" />
+    <list default="true" id="651dcbb3-0cab-48fb-b49a-653efdb1f84c" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/ScarNOVA.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/ScarNOVA.iml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/inspectionProfiles/profiles_settings.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/profiles_settings.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -10,10 +17,23 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
-  <component name="ProjectColorInfo"><![CDATA[{
-  "associatedIndex": 1
+  <component name="GitHubPullRequestSearchHistory"><![CDATA[{
+  "lastFilter": {
+    "state": "OPEN",
+    "assignee": "Shadie54"
+  }
 }]]></component>
-  <component name="ProjectId" id="3HhxwFZwnNm4JK0idJ1FQ63tZvr" />
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/Shadie54/ScarNOVA.git",
+    "accountId": "d4fdf3c0-6d22-495c-a93b-177f0fd328d7"
+  }
+}]]></component>
+  <component name="ProjectColorInfo">{
+  &quot;customColor&quot;: &quot;&quot;,
+  &quot;associatedIndex&quot;: 2
+}</component>
+  <component name="ProjectId" id="3Hwyk42q3QkvfifQO4dEZHPHUhS" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
@@ -22,9 +42,10 @@
   "keyToString": {
     "ModuleVcsDetector.initialDetectionPerformed": "true",
     "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
     "RunOnceActivity.git.unshallow": "true",
     "git-widget-placeholder": "main",
-    "last_opened_file_path": "C:/ScarNOVA"
+    "last_opened_file_path": "C:/Users/LUBO-PC-STOLNY/PycharmProjects/ScarNOVA"
   }
 }]]></component>
   <component name="SharedIndexes">
@@ -36,11 +57,11 @@
   </component>
   <component name="TaskManager">
     <task active="true" id="Default" summary="Default task">
-      <changelist id="9042be75-80cf-4fd4-9238-3d1a1c8f702b" name="Changes" comment="" />
-      <created>1786334339514</created>
+      <changelist id="651dcbb3-0cab-48fb-b49a-653efdb1f84c" name="Changes" comment="" />
+      <created>1786793570003</created>
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
-      <updated>1786334339514</updated>
+      <updated>1786793570003</updated>
     </task>
     <servers />
   </component>

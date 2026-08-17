@@ -350,10 +350,6 @@ begin
   AddTargetBitmap(ttChest,'Chest_Event','', 0, 'deNrjYGBheLNYDYi+b9IEoi87dOAIIgJB/08bQ' +
     'hBQ/P9xQwQ6jYSQxJ+v14GLAwBvFjzj', 25, 5, 8);    //event 
     
-  AddTargetBitmap(ttChest, 'Chest_Lion','', 0,
-    'deNrjYmBjEODRBCIOZMShCEeYsgIYiDayhhgII' +
-    'QsATKkPfQ==' , 15, 0, -5);
-    
   AddTargetBitmap(ttShipwreck,'Shipwreck_normal','', 3,    
     'deNqTZuBiCMvOsQ/w8oiLi69oii6pdQry17HU0' +
     'bHQCskqCMku1DLX1DRTB6LA9Myw3CItMw0tUzVNE9WQrLyQzFwNI2W3yPDgzBx' +

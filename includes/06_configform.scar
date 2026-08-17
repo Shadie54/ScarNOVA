@@ -529,6 +529,41 @@ begin
   end;
 end;
 
+// Kompletne zrusi a znovu vytvori ScrollBox po zmazani polozky.
+// DOVOD (overene testovanim mimo projektu): manualne (mysou) scrollovanie
+// posuva child kontrolky na Win32 natívne (ScrollWindowEx), mimo evidencie
+// LCL. Po nasledujucom mazani/repozicovani VertScrollBar.Position ani
+// zmena Height/Visible spolahlivo neresetuju scroll - vzdy ostavala
+// medzera hore, ak sa mazalo mimo aktualne viditelnej oblasti. Jedine
+// spolahlive riesenie je scrollbox kompletne zrusit a vytvorit znova
+// (nova instancia = zaruceny nulovy scroll offset). Prebliknutie pri
+// mazani je akceptovany kompromis (potvrdene, funguje bez padu).
+procedure DynListRecreateScrollBox(var list: TDynList);
+var i: integer;
+begin
+  for i := 1 to list.ItemCount do
+  begin
+    list.ChkItems[i].Parent := nil;
+    list.LblItems[i].Parent := nil;
+    list.BtnRemove[i].Parent := nil;
+  end;
+
+  list.ScrollBox.Free;
+
+  list.ScrollBox := TScrollBox.Create(ConfigForm.Form1);
+  with list.ScrollBox do
+  begin
+    Parent := list.Tab; Left := 5; Top := 90; Width := 375; Height := 360;
+  end;
+
+  for i := 1 to list.ItemCount do
+  begin
+    list.ChkItems[i].Parent := list.ScrollBox;
+    list.LblItems[i].Parent := list.ScrollBox;
+    list.BtnRemove[i].Parent := list.ScrollBox;
+  end;
+end;
+
 procedure DynListRemoveAtIndex(var list: TDynList; idx: integer);
 var i: integer;
 begin
@@ -549,6 +584,7 @@ begin
 
   list.ItemCount := list.ItemCount - 1;
   DynListRepositionItems(list, idx);
+  DynListRecreateScrollBox(list);
   list.LblStatus.Caption := 'Položiek: ' + IntToStr(list.ItemCount);
 end;
 
@@ -748,6 +784,35 @@ begin
   end;
 end;
 
+// Rovnaky princip ako DynListRecreateScrollBox - pozri komentar tam.
+procedure BMListRecreateScrollBox(var bml: TBonusMapListUI);
+var i: integer;
+begin
+  for i := 1 to bml.ItemCount do
+  begin
+    bml.ChkItems[i].Parent := nil;
+    bml.LblItems[i].Parent := nil;
+    bml.CmbSlot[i].Parent := nil;
+    bml.BtnRemove[i].Parent := nil;
+  end;
+
+  bml.ScrollBox.Free;
+
+  bml.ScrollBox := TScrollBox.Create(ConfigForm.Form1);
+  with bml.ScrollBox do
+  begin
+    Parent := bml.Tab; Left := 5; Top := 90; Width := 375; Height := 360;
+  end;
+
+  for i := 1 to bml.ItemCount do
+  begin
+    bml.ChkItems[i].Parent := bml.ScrollBox;
+    bml.LblItems[i].Parent := bml.ScrollBox;
+    bml.CmbSlot[i].Parent := bml.ScrollBox;
+    bml.BtnRemove[i].Parent := bml.ScrollBox;
+  end;
+end;
+
 procedure BMListRemoveAtIndex(var bml: TBonusMapListUI; idx: integer);
 var i: integer;
 begin
@@ -770,6 +835,7 @@ begin
 
   bml.ItemCount := bml.ItemCount - 1;
   BMListRepositionItems(bml, idx);
+  BMListRecreateScrollBox(bml);
   bml.LblStatus.Caption := 'Položiek: ' + IntToStr(bml.ItemCount);
 end;
 

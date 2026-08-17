@@ -54,12 +54,8 @@ begin
             
   
                      
-  AddTest('1', 'deNoTZWBjkE8JnHLgoVdbO5BhUZ7fs/N6+pyVy' +
-    'umhCimBQKSWERHcO1ExJdCyPL9v962seWsNCpJ0c+M8mpvq1h8vXbYTWTsQRUy' +
-    'cPv3Q09Llu+Onzk+asbh6zWEgghgVNWnW9INPOrZdat18DkgWL91RAtaet2gLX' +
-    'DsQubc0Z85bU7ZiT/nKfUATHOqqINqBbnBtqI2aNDO8f7JVZUHxkh0Fi7fAdSE' +
-    'jBWzIoCAVwlBKCTQsSG7edCZh2nys2rGaljFvTc789ZETZ0RNnFG6bFf71kvAA' +
-    'CFGOwQlz1hStnJv/YYTdeuO5yzY4NxQAzQTAAFjmtM=',100);
+  AddTest('1', 'deNrjZGBmWBVjCURFAbZ26goQBGQD0fLiyEoHd' +
+    'SAKVpds8TMEIiBDQYALiIAMiBRQcHuBJxABGRApBSkhAMdDFeM=',55);
     
   AddTest('A', 'deNqTYGBjmH7ouVNNhXKSv0qyv3KyvxIYqaYE1' +
     '6w5XLx4u1KSPxBF9U/v2HZZIclfMck/sLN3zrE3gV39mlmxhgVp4f3Tph58EtY' +

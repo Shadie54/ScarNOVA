@@ -1,0 +1,23 @@
+// =============================================================================
+// Sloboda levia truhlièka 
+// =============================================================================
+AddTargetBitmap(ttChest, 'Chest_Lion','Jolly Roger Day', 0,
+    'deNrjYmBjEODRBCIOZMShCEeYsgIYiDayhhgII' +
+    'QsATKkPfQ==' , 15, 0, -5); 
+    
+// =============================================================================
+// Sloboda vraky (A,B,C) 
+// =============================================================================    
+
+AddTargetBitmap(ttShipwreck,'Shipwreck_Jolly_Roger','Jolly Roger Day', 0,                    //A
+    'deNrjYOBgmJgdAUd7u7KBaHppMhABGUCRVHcXS' +
+    'w1DCPLSMSzw9UIWASIgd++0aqB6CBuOgHpBhkyrRhaEiAPNAUqhiQMRVvUQ84F' +
+    'acIkDAHZWRGY=', 25, 0, 0); 
+AddTargetBitmap(ttShipwreck,'Shipwreck_Jolly_Roger','Jolly Roger Day', 0,                    //B
+    'deNpjZ2BnCDI1gaAoR8uyxIyJbdPXLjsG4rq4J' +
+    'wdGQQQh4hARiCAEgQQD3L0cbYAoyNMSgpZOWwoRgQvmJcYCBS1NDIEiQPVALhx' +
+    'BlMEFIeoB1FEyXA==', 25, 0, 0);   
+AddTargetBitmap(ttShipwreck,'Shipwreck_Jolly_Roger','Jolly Roger Day', 0,                    //C
+    'deNrjZGBncNdR7EmJOLa67f/zrSB0eAoELViwQ' +
+    'EdCIkhDEyILUgAWv7moGoiSbTSBUhBZEIr0gogDdQENhEhBZSO94LICHAImsnI' +
+    'Q5G6gs7U2uTHKBYiAuoBSijwgWQgJFITLAg0ECgIRUAsQSfBwQMSBCADkBEqL', 25, 0, 0);          
