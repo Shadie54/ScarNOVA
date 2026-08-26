@@ -30,8 +30,48 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
+// Skonvertuje list.Loadouts[idx].ItemSlots[1..10] na 10-znakovy '0'/'1'
+// retazec pre ulozenie do INI (kluc ItemSlots{i}).
+// -----------------------------------------------------------------------------
+function DynListItemSlotsToStr(var list: TDynList; idx: integer): string;
+var j: integer;
+begin
+  Result := '';
+  for j := 1 to 10 do
+  begin
+    if list.Loadouts[idx].ItemSlots[j] then
+      Result := Result + '1'
+    else
+      Result := Result + '0';
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Naopak - naplni list.Loadouts[idx].ItemSlots[1..10] z 10-znakoveho
+// '0'/'1' retazca nacitaneho z INI. Ak retazec nema presne 10 znakov
+// (zastaraly/poskodeny zaznam), vsetky sloty nastavi na false a zaloguje
+// warning namiesto tichého zlyhania.
+// -----------------------------------------------------------------------------
+procedure DynListItemSlotsFromStr(var list: TDynList; idx: integer; s: string);
+var j: integer;
+begin
+  if Length(s) <> 10 then
+  begin
+    for j := 1 to 10 do
+      list.Loadouts[idx].ItemSlots[j] := false;
+    if s <> '' then
+      LogWarn('LoadDynList: neplatna dlzka ItemSlots retazca ("' + s + '") - vsetky sloty nastavene na false.');
+    Exit;
+  end;
+  for j := 1 to 10 do
+    list.Loadouts[idx].ItemSlots[j] := (s[j] = '1');
+end;
+
+// -----------------------------------------------------------------------------
 // Uloží obsah jedného dynamického zoznamu do INI sekcie.
-// Formát: Count=N, Item1=VariantName, Enabled1=1/0, Item2=..., ...
+// Formát: Count=N, Item1=VariantName, Enabled1=1/0, Steal1=1/0,
+// Board1=1/0, Follow1=1/0, Bastion1=1/0, AmmoSlot1=0-10,
+// ItemSlots1=10-znakovy '0'/'1' retazec, Item2=..., ...
 // Poradie položiek v INI = poradie v zozname = priorita.
 // -----------------------------------------------------------------------------
 procedure SaveDynList(var list: TDynList; section, path: string);
@@ -42,6 +82,12 @@ begin
   begin
     WriteINI(section, 'Item' + IntToStr(i), list.ItemNames[i], path);
     WriteINI(section, 'Enabled' + IntToStr(i), BoolToIniStr(list.RowEnabled[i]), path);
+    WriteINI(section, 'Steal' + IntToStr(i), BoolToIniStr(list.Loadouts[i].AllowSteal), path);
+    WriteINI(section, 'Board' + IntToStr(i), BoolToIniStr(list.Loadouts[i].AllowBoard), path);
+    WriteINI(section, 'Follow' + IntToStr(i), BoolToIniStr(list.Loadouts[i].AllowFollow), path);
+    WriteINI(section, 'Bastion' + IntToStr(i), BoolToIniStr(list.Loadouts[i].AllowBastion), path);
+    WriteINI(section, 'AmmoSlot' + IntToStr(i), IntToStr(list.Loadouts[i].AmmoSlotIndex), path);
+    WriteINI(section, 'ItemSlots' + IntToStr(i), DynListItemSlotsToStr(list, i), path);
   end;
 end;
 
@@ -136,8 +182,15 @@ begin
     list.ItemNames[list.ItemCount] := variantName;
     list.RowEnabled[list.ItemCount] := isEnabled;
 
-    // Loadout default - plne napojenie na INI perzistenciu prichadza v Kroku 6
+    // Faza B: loadout polia sa teraz plne nacitavaju z INI (predtym len
+    // VariantName, zvysok ostaval na Pascal default hodnotach = vzdy false/0).
     list.Loadouts[list.ItemCount].VariantName := variantName;
+    list.Loadouts[list.ItemCount].AllowSteal := ReadINI(section, 'Steal' + IntToStr(i), path) = '1';
+    list.Loadouts[list.ItemCount].AllowBoard := ReadINI(section, 'Board' + IntToStr(i), path) = '1';
+    list.Loadouts[list.ItemCount].AllowFollow := ReadINI(section, 'Follow' + IntToStr(i), path) = '1';
+    list.Loadouts[list.ItemCount].AllowBastion := ReadINI(section, 'Bastion' + IntToStr(i), path) = '1';
+    list.Loadouts[list.ItemCount].AmmoSlotIndex := StrToIntDef(ReadINI(section, 'AmmoSlot' + IntToStr(i), path), 0);
+    DynListItemSlotsFromStr(list, list.ItemCount, ReadINI(section, 'ItemSlots' + IntToStr(i), path));
   end;
 
   list.PageIndex := 0;
@@ -364,10 +417,21 @@ begin
   // Bonusové mapy
   ConfigForm.edtMinDist.Text := ReadINI('BonusMaps', 'MinDistPixels', path);
   ConfigForm.edtMaxDist.Text := ReadINI('BonusMaps', 'MaxDistPixels', path);
+  ConfigForm.edtHarpoonRange.Text := ReadINI('Ship', 'HarpoonRangeTiles', path);
+  ConfigForm.edtCannonRange.Text := ReadINI('Ship', 'CannonRangeTiles', path);
+  ConfigForm.rbPanelVertical.Checked := (StrToIntDef(ReadINI('Ship', 'PanelOrientation', path), 0) = 1);
+  ConfigForm.rbPanelHorizontal.Checked := not ConfigForm.rbPanelVertical.Checked;
   LoadBMList_SafeCall;
 
   // Quickbelt
   LoadQBConfig_SafeCall;
+
+  // Krok upratovanie (23.8.2026): bez tohto volania zostavali Ammo-combo a
+  // item-checklist stlpce v NPC/Monsters/Loot riadkoch pri otvoreni formulara
+  // nenaplnene/zastarale (LoadDynList vyssie ich zostavi este PRED nacitanim
+  // Quickbeltu) - vyzadovalo manualny refresh (zmenu v Quickbelte). Rovnaky
+  // refresh, aky uz pouzivaju QBCategoryChange/QBItemChange po rucnej zmene.
+  RefreshAllDynListsFromQB;
 
   LogInfo('ApplySettingsToForm: nastavenia nacitane z ' + path);
 end;
@@ -408,6 +472,9 @@ begin
   // Bonusové mapy
   WriteINI('BonusMaps', 'MinDistPixels', IntToStr(Config.BM.MinDistPixels), path);
   WriteINI('BonusMaps', 'MaxDistPixels', IntToStr(Config.BM.MaxDistPixels), path);
+  WriteINI('Ship', 'HarpoonRangeTiles', FloatToStr(Config.Ship.HarpoonRangeTiles), path);
+  WriteINI('Ship', 'CannonRangeTiles', FloatToStr(Config.Ship.CannonRangeTiles), path);
+  WriteINI('Ship', 'PanelOrientation', IntToStr(Ord(Config.Ship.PanelOrientation)), path);
   SaveBMConfig('BonusMapsList', path);
 
   // Quickbelt

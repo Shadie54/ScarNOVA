@@ -23,6 +23,12 @@ function GetBarPercent(bar: TSBStatusBar): integer;
 var
   low, high, mid, lastFillX: integer;
 begin
+  if not bar.Detected then
+  begin
+    Result := -1;   // bar sa pri starte nenasiel (napr. volitelny VoodooBar) - bez tohto guardu
+    Exit;           // by delenie (bar.x2 - bar.x1) na nulovych defaultnych suradniciach spadlo.
+  end;
+
   low := bar.x1;
   high := bar.x2;
   lastFillX := bar.x1 - 1;  // predpoklad: 0%, ak sa nenájde žiadny fill

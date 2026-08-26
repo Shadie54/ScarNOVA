@@ -1,0 +1,245 @@
+// =============================================================================
+// 15_DETECTION_ABILITIES.SCAR
+// Zjednoteny system pre Talenty (Master skill menu), Cannon effects a
+// Kapitanske manevre (Cannon charging buttons panel) - vsetky tri sa musia
+// "nabit" (rovnaky vizualny princip ako El Dorado talent), detekcia je preto
+// zalozena na tom istom vzore ako IsTalentReady v 33_el_dorado.scar:
+// FindBitmapTol na "pripravenu" ikonku, s cachovanim pozicie do Rect (rovnaky
+// princip ako DetectAttackButton v 10_detection_gui.scar).
+//
+// Master zoznam je DATOVY (rovnaky vzor ako QuickbeltItems[] v
+// quickbelt_items.scar) - AddAbility zaregistruje meno/kategoriu, bitmapa sa
+// dopln neskor cez SetAbilityBitmap (placeholder pattern, rovnaky ako
+// SetItemDisplay v quickbelt_items.scar). Ability bez priradenej bitmapy
+// jednoducho vzdy vracia "nepripravene" - ziadny crash, len sa preskoci.
+//
+// POZOR - El Dorado (Economy sheet talent) NEDUPLIKUJE svoju bitmapu ani
+// logiku: 33_el_dorado.scar uz ma funkcny TryEnterChestMap s vlastnym flow
+// (klik + cakanie na countdown), ktory zostava uplne nedotknuty. Tu sa len
+// znovupouzije existujucu Bmp_ElDorado_Ready cez SetAbilityBitmap, aby
+// IsAbilityReady fungovala aj pre El Dorado rovnako ako pre ostatne
+// abilities - jeden zdroj pravdy pre bitmapu, ziadna duplicitna kopia.
+// =============================================================================
+
+type
+  TAbilityKind = (akTalent, akCannonEffect, akCaptainSkill);
+
+  TAbility = record
+    Name: string;              // zobrazovany nazov, napr. 'Bastion'
+    Identifier: string;        // interny identifikator, napr. 'Bastion_ability'
+    Kind: TAbilityKind;
+    Sheet: string;              // len pre akTalent: 'Damage'/'Defence'/'Economy', inak ''
+    BitmapReady: TSCARBitmap;   // platna len ak HasBitmap = true
+    HasBitmap: boolean;         // false = este nema priradenu bitmapu (placeholder)
+    Tolerance: integer;
+    Rect: TSBRect;              // cachovana pozicia po prvom uspesnom najdeni
+    Detected: boolean;          // true = Rect uz je platny (rychla kontrola mozna)
+  end;
+
+var
+  Abilities: array[1..MAX_ABILITIES] of TAbility;
+  AbilityCount: integer;
+
+const
+  ABILITY_ICON_MARGIN = 16;   // polovica velkosti ikonky pri cachovani Rect okolo najdeneho bodu
+
+// -----------------------------------------------------------------------------
+// Zaregistruje novu ability do master zoznamu. Bitmapa sa priradi neskor cez
+// SetAbilityBitmap - do tej doby IsAbilityReady vzdy vrati false (placeholder).
+// -----------------------------------------------------------------------------
+procedure AddAbility(name, identifier: string; kind: TAbilityKind; sheet: string);
+begin
+  if AbilityCount >= MAX_ABILITIES then
+  begin
+    LogError('Prekroceny MAX_ABILITIES limit!');
+    Exit;
+  end;
+  Inc(AbilityCount);
+  Abilities[AbilityCount].Name := name;
+  Abilities[AbilityCount].Identifier := identifier;
+  Abilities[AbilityCount].Kind := kind;
+  Abilities[AbilityCount].Sheet := sheet;
+  Abilities[AbilityCount].HasBitmap := false;
+  Abilities[AbilityCount].Tolerance := 20;
+  Abilities[AbilityCount].Detected := false;
+end;
+
+// -----------------------------------------------------------------------------
+// Doplni bitmapu ("pripravene/nabite" stav ikonky) k uz zaregistrovanej
+// ability, podla Identifier. Volaj AZ PO AddAbility (rovnaky vzor ako
+// SetItemMeta/SetItemDisplay v quickbelt_items.scar).
+// -----------------------------------------------------------------------------
+procedure SetAbilityBitmap(identifier: string; bmp: TSCARBitmap; tolerance: integer);
+var i: integer;
+begin
+  for i := 1 to AbilityCount do
+  begin
+    if Abilities[i].Identifier = identifier then
+    begin
+      Abilities[i].BitmapReady := bmp;
+      Abilities[i].HasBitmap := true;
+      Abilities[i].Tolerance := tolerance;
+      Abilities[i].Detected := false;   // vynut nove celoobrazovkove hladanie s novou bitmapou
+      Exit;
+    end;
+  end;
+  LogWarn('SetAbilityBitmap: identifikator "' + identifier + '" nebol najdeny v Abilities.');
+end;
+
+function AbilityKindToStr(kind: TAbilityKind): string;
+begin
+  case kind of
+    akTalent:       Result := 'Talent';
+    akCannonEffect: Result := 'Cannon effect';
+    akCaptainSkill: Result := 'Captain skill';
+  else
+    Result := '';
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Najde index ability v Abilities[] podla Identifier, alebo 0 ak neexistuje.
+// -----------------------------------------------------------------------------
+function FindAbilityIndex(identifier: string): integer;
+var i: integer;
+begin
+  Result := 0;
+  for i := 1 to AbilityCount do
+  begin
+    if Abilities[i].Identifier = identifier then
+    begin
+      Result := i;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Je dana ability pripravena/nabita (ikonka na 100%)? Rovnaky detekcny
+// princip ako IsTalentReady (33_el_dorado.scar) / DetectAttackButton
+// (10_detection_gui.scar) - najprv rychla kontrola v cachovanom Rect, pri
+// neuspechu (alebo prvykrat) celoobrazovkove hladanie + cachovanie novej
+// pozicie. Ability bez priradenej bitmapy (placeholder, este nedoplnena cez
+// SetAbilityBitmap) vzdy ticho vrati false (bez spamu do logu - kontroluje sa
+// to potencialne velmi casto).
+// -----------------------------------------------------------------------------
+function IsAbilityReady(identifier: string): boolean;
+var
+  idx, x, y: integer;
+begin
+  Result := false;
+  idx := FindAbilityIndex(identifier);
+  if idx = 0 then
+  begin
+    LogWarn('IsAbilityReady: identifikator "' + identifier + '" nebol najdeny v Abilities.');
+    Exit;
+  end;
+
+  if not Abilities[idx].HasBitmap then
+    Exit;   // placeholder - bitmapa este nebola doplnena cez SetAbilityBitmap
+
+  if Abilities[idx].Detected then
+  begin
+    if FindBitmapTol(x, y, Abilities[idx].BitmapReady,
+                     Abilities[idx].Rect.x1, Abilities[idx].Rect.y1,
+                     Abilities[idx].Rect.x2, Abilities[idx].Rect.y2,
+                     Abilities[idx].Tolerance) then
+    begin
+      Result := true;
+      Exit;
+    end;
+    Abilities[idx].Detected := false;   // cachovana pozicia uz nesedi, skus znova celoobrazovkovo
+  end;
+
+  if FindBitmapTol(x, y, Abilities[idx].BitmapReady, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Abilities[idx].Tolerance) then
+  begin
+    Abilities[idx].Rect := MakeRect(x - ABILITY_ICON_MARGIN, y - ABILITY_ICON_MARGIN,
+                                    x + ABILITY_ICON_MARGIN, y + ABILITY_ICON_MARGIN);
+    Abilities[idx].Detected := true;
+    Result := true;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Pouzije pripravenu ability - klikne priamo na najdenu ikonku (rovnaky
+// aktivacny princip ako TryEnterChestMap v 33_el_dorado.scar pre El Dorado).
+// POZOR: toto je zakladny/najjednoduchsi pripad (klik a hotovo) - pre
+// niektore abilities (napr. Kapitanske manevre) mozu byt v hre potrebne dalsie
+// kroky navyse (potvrdenie a pod.), co sa overi az s realnou bitmapou a
+// testom v hre, nie predpokladom.
+// -----------------------------------------------------------------------------
+function TryUseAbility(identifier: string): boolean;
+var
+  idx, x, y: integer;
+begin
+  Result := false;
+  idx := FindAbilityIndex(identifier);
+  if idx = 0 then
+  begin
+    LogWarn('TryUseAbility: identifikator "' + identifier + '" nebol najdeny v Abilities.');
+    Exit;
+  end;
+
+  if not IsAbilityReady(identifier) then
+    Exit;
+
+  if not FindBitmapTol(x, y, Abilities[idx].BitmapReady,
+                       Abilities[idx].Rect.x1, Abilities[idx].Rect.y1,
+                       Abilities[idx].Rect.x2, Abilities[idx].Rect.y2,
+                       Abilities[idx].Tolerance) then
+    Exit;
+
+  ClickAt(x, y);
+  LogInfo('TryUseAbility: pouzita ability "' + Abilities[idx].Name + '".');
+  Result := true;
+end;
+
+// -----------------------------------------------------------------------------
+// Master zoznam abilities (20 celkovo). Bitmapa je priradena pre El Dorado
+// (znovupouziva existujucu Bmp_ElDorado_Ready - viz poznamka v hlavicke
+// suboru), Voodoo Hoodoo a Bastion. Zvysnych 17 abilities je zatial cisto
+// datovy placeholder (bez bitmapy).
+// -----------------------------------------------------------------------------
+procedure LoadAbilities;
+begin
+  AbilityCount := 0;
+
+  // ===== DAMAGE SHEET (talenty) =====
+  AddAbility('Brutal Blaster', 'Brutal_Blaster_ability', akTalent, 'Damage');
+  AddAbility('Rocket Rampage', 'Rocket_Rampage_ability', akTalent, 'Damage');
+  AddAbility('Locked ''n'' Loaded', 'Locked_n_Loaded_ability', akTalent, 'Damage');
+
+  // ===== DEFENCE SHEET (talenty) =====
+  AddAbility('Tough Nut', 'Tough_Nut_ability', akTalent, 'Defence');
+  AddAbility('On Reflection', 'On_Reflection_ability', akTalent, 'Defence');
+  AddAbility('Voodoo Hoodoo', 'Voodoo_Hoodoo_ability', akTalent, 'Defence');
+
+  // ===== ECONOMY SHEET (talenty) =====
+  AddAbility('Squids In', 'Squids_In_ability', akTalent, 'Economy');
+  AddAbility('Elite Dangerous', 'Elite_Dangerous_ability', akTalent, 'Economy');
+  AddAbility('El Dorado', 'ElDorado_ability', akTalent, 'Economy');
+
+  // ===== CANNONS (cannon effects) =====
+  AddAbility('Bastion', 'Bastion_ability', akCannonEffect, '');
+  AddAbility('Overlord''s Might', 'Overlords_Might_ability', akCannonEffect, '');
+  AddAbility('Overlord''s Blessing', 'Overlords_Blessing_ability', akCannonEffect, '');
+
+  // ===== CAPTAIN MANOUVERS (vzdy max jeden aktivny sucasne - podla hry) =====
+  AddAbility('Adrenaline Rush', 'Adrenaline_Rush_ability', akCaptainSkill, '');
+  AddAbility('Grand Opening Shot', 'Grand_Opening_Shot_ability', akCaptainSkill, '');
+  AddAbility('Gunpowder Rush', 'Gunpowder_Rush_ability', akCaptainSkill, '');
+  AddAbility('Full Metal Anchor', 'Full_Metal_Anchor_ability', akCaptainSkill, '');
+  AddAbility('Shields Up!', 'Shields_Up_ability', akCaptainSkill, '');
+  AddAbility('Voodoo Storm', 'Voodoo_Storm_ability', akCaptainSkill, '');
+  AddAbility('Voodoo Purification', 'Voodoo_Purification_ability', akCaptainSkill, '');
+  AddAbility('Shield Wall', 'Shield_Wall_ability', akCaptainSkill, '');
+
+  // ===== BITMAPY =====
+  // El Dorado - znovupouzitie existujucej bitmapy z 33_el_dorado.scar (ziadna
+  // duplicita), tolerance 20 rovnako ako IsTalentReady tam pouziva.
+  SetAbilityBitmap('ElDorado_ability', Bmp_ElDorado_Ready, 20);
+  SetAbilityBitmap('Voodoo_Hoodoo_ability', Bmp_Voodoo_Hoodoo_Ready, 20);
+  SetAbilityBitmap('Bastion_ability', Bmp_Bastion_Ready, 20);
+
+  LogInfo('LoadAbilities: ' + IntToStr(AbilityCount) + ' abilities zaregistrovanych.');
+end;

@@ -266,11 +266,13 @@ var
   targetX, targetY: integer;
   stopped: boolean;
   dummyMobile: boolean;
+  dummyBastion: boolean;
+  dummyVariantName: string;
   dummyAmmo: integer;
 begin
   Result := false;
 
-  if not FindTarget(ttGlitzy, targetX, targetY, dummyMobile, dummyAmmo) then
+  if not FindTarget(ttGlitzy, targetX, targetY, dummyMobile, dummyBastion, dummyVariantName, dummyAmmo) then
     Exit;
 
   LogInfo('CollectGlitzy: glitzy nájdený [' + IntToStr(targetX) + ',' + IntToStr(targetY) + ']');
@@ -278,7 +280,7 @@ begin
   BreakCameraTracking;
   Wait(100);
 
-  if not FindTarget(ttGlitzy, targetX, targetY, dummyMobile, dummyAmmo) then
+  if not FindTarget(ttGlitzy, targetX, targetY, dummyMobile, dummyBastion, dummyVariantName, dummyAmmo) then
   begin
     LogWarn('CollectGlitzy: glitzy zmizol po zastavení kamery.');
     Exit;

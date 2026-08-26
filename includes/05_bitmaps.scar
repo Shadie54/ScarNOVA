@@ -137,18 +137,19 @@ begin
     'AR87U4EM7fWncY1rm1tPJ8dMD0wGHPs3vFuMGL+8NB3rDHuNwlyircr+41xbSj' +
     'kE2ASQU0=');  
     
-  Bmp_TalentIcon_Ready := TSCARBitmap.Create('deNrjYuBiiApzclJgqAuXgKM5lQgElIUI7p5hC' +
+  Bmp_Voodoo_Hoodoo_Ready := TSCARBitmap.Create('deNrjYuBieH793PIF08tikiEowtbSUkXAS0MCi' +
+    'BptJCCyU0p7gAgoBUFEygKlNDU04SZDDEeThWhBk53jKpERnwCUddfTAaI8d3c' +
+    'IgnMhsnBxZFkgwi8LtBeoQFFCAIhw6YXIwq2GywIAdJxePg==');          
+  Bmp_ElDorado_Ready := TSCARBitmap.Create('deNrjYuBiiApzclJgqAuXgKM5lQgElIUI7p5hC' +
     'EHEy1rqCNSGSQDRrumGEHSkk+HVZTcgur5aGVn261lPIAKK//2aBUGzNy6BCMI' +
     'RXAqIqtqL0GTheoEMTQPDlEi3hVNi7hwtgqAze5shaObkXF4BAUVZcVMDOXcHV' +
     'QhystOGICMDFaAsLy8IQdQAEVBQUUFWQEgUyAAAmrCEzA==');   
-    
-  Bmp_ChestMapCountdown := TSCARBitmap.Create('deNrjYeBhCPLUhCFFJAQX1LQ008lLdIegzsZYI' +
-    'IKoyUt0AiK4muRACQiaWGf5/n41kARx/Q3hyMteE67mwKYooBqoMlQ1EO1oaO2' +
-    'SZIJqvr+eAlcGVNNZ4/L9dQ8aev98zqqlGalhJkAEUXNgRwYQIauBK4CogYcJX' +
-    'BlQF1wBmhqIpUASU42vox4ELZ2UXZnrC0RAdnKoIRx5OSoryggAEVwlBKGpAQC' +
-    '1p7MK');      
-    
-  Bmp_ChestMapLeaveButton := TSCARBitmap.Create('deNrjYeBhCPLUhCFFJAQX1LQ008lLdIegzsZYI' +
+  Bmp_Bastion_Ready := TSCARBitmap.Create('deNrjYuBimLVkyrHL53ChvOwoJxtFIEpOjpqyY' +
+    'AoQQcSBDEMDRYgUEAHZQAVwEoJMtNUgyNJCE440NaAILqunqwxHcFl3Jx0Igoj' +
+    'j0ovVZCdHPQgCalSWl4MgTR1NCIJIRUU6AbVgygrwcACRpoo0XAou6+XpDgCZl' +
+    '1Ce'); 
+       
+  Bmp_TravelPanel := TSCARBitmap.Create('deNrjYeBhCPLUhCFFJAQX1LQ008lLdIegzsZYI' +
     'IKoyUt0AiK4muRACQiaWGf5/n41kARx/Q3hyMteE67mwKYooBqoMlQ1EO1oaO2' +
     'SZIJqvr+eAlcGVNNZ4/L9dQ8aev98zqqlGalhJkAEUXNgRwYQIauBK4CogYcJX' +
     'BlQF1wBmhqIpUASU42vox4ELZ2UXZnrC0RAdnKoIRx5OSoryggAEVwlBKGpAQC' +
@@ -290,6 +291,37 @@ begin
   TargetBitmaps[TargetBitmapCount].OffsetY := offsetY;
   TargetBitmaps[TargetBitmapCount].Enabled := true;
   TargetBitmaps[TargetBitmapCount].Priority := 0;   // NOVÉ - default, upraví SetTargetPriority
+  TargetBitmaps[TargetBitmapCount].UseDTM := false;
+end;
+
+// -----------------------------------------------------------------------------
+// Helper - pridá target DTM (Delphi Template Match) do zoznamu. Rovnaký vzor
+// ako AddTargetBitmap, len namiesto bitmapy+tolerancie sa použije DTM string
+// (tolerancie sú už zapeèené v samotnom DTM). Používa sa hlavne pre
+// animované NPC, kde je bitmapová detekcia nespo¾ahlivá - viacero záznamov
+// s rovnakým VariantName (jeden Bitmap, jeden DTM) sa v FindTarget skúšajú
+// oba, kým sa nájde ktorýko¾vek z nich (poradie = poradie pridania, pozri
+// BuildTargetSearchOrder).
+// -----------------------------------------------------------------------------
+procedure AddTargetBitmapDTM(targetType: TTargetType; variantName: string; eventName: string; mapTheme: integer;
+                             dtmStr: string; offsetX, offsetY: integer);
+begin
+  if TargetBitmapCount >= MAX_TARGET_BITMAPS then
+  begin
+    LogError('Prekroèený MAX_TARGET_BITMAPS limit!');
+    Exit;
+  end;
+  Inc(TargetBitmapCount);
+  TargetBitmaps[TargetBitmapCount].TargetType := targetType;
+  TargetBitmaps[TargetBitmapCount].VariantName := variantName;
+  TargetBitmaps[TargetBitmapCount].EventName := eventName;
+  TargetBitmaps[TargetBitmapCount].MapTheme := mapTheme;
+  TargetBitmaps[TargetBitmapCount].OffsetX := offsetX;
+  TargetBitmaps[TargetBitmapCount].OffsetY := offsetY;
+  TargetBitmaps[TargetBitmapCount].Enabled := true;
+  TargetBitmaps[TargetBitmapCount].Priority := 0;   // default, upraví SetTargetPriority
+  TargetBitmaps[TargetBitmapCount].UseDTM := true;
+  TargetBitmaps[TargetBitmapCount].DTM := DTMFromString(dtmStr);
 end;
 
 // -----------------------------------------------------------------------------

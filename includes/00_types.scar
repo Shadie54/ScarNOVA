@@ -16,6 +16,11 @@ type
   end;    
   
   TRoutePoints = array[0..63] of integer;
+
+  // 10 boolovskych priznakov, jeden na kazdy QB slot (1-9=klavesy 1-9, 10=klavesa 0).
+  // Pouziva sa jednak ako mirror TTargetLoadout.ItemSlots v runtime registri
+  // (ItemSlotVariantSlots), jednak ako per-suboj toggle-used stav v TryUseCombatItems.
+  TQBSlotFlags = array[1..10] of boolean;
   
   // Stavový bar (HP alebo Voodoo) - jeden riadok pixelov na kontrolu úrovne
   TSBStatusBar = record
@@ -23,6 +28,7 @@ type
     y: integer;
     ColorNormal: integer;
     ColorCritical: integer;
+    Detected: boolean;    // true len ak bola detekcia bar-u uspesna (guard proti deleniu nulou v GetBarPercent)
   end;
 
 
@@ -82,6 +88,8 @@ type
     OffsetY: integer;
     Enabled: boolean;
     Priority: integer;      // NOVÉ - vyššie èíslo = vyššia priorita pri h¾adaní
+    UseDTM: boolean;        // true = h¾adá sa cez DTM namiesto Bitmap/Tolerance
+    DTM: integer;           // handle z DTMFromString - platný len ak UseDTM = true
   end;
 
 
@@ -219,6 +227,17 @@ type
     AutoReviveDelaySec: integer;
   end;         
   
+  // Loï - technické parametre. Zatia¾ dostrely zbraní (pre FindAttackPosition
+  // Board=false pozicionovanie, FindWaterInRing v 20_movement.scar) - sem
+  // neskôr pribudnú aj ïalšie èísla/nastavenia týkajúce sa lode.
+  TPanelOrientation = (poHorizontal, poVertical);   // NOVE - layout ability panelu (Config.Ship.PanelOrientation)
+
+  TShipSettings = record
+    PanelOrientation: TPanelOrientation;   // NOVE - layout ability panelu (skryvacie sipky vedla Attack tlacidla)
+    HarpoonRangeTiles: extended;   // dostrel harpúny v políèkach (zo štatistík lode)
+    CannonRangeTiles: extended;    // dostrel dela v políèkach (zo štatistík lode)
+  end;
+
   // Hlavná konfigurácia bota - to, èo užívate¾ nastavuje
   TBotConfig = record
     // Základné
@@ -245,6 +264,7 @@ type
     Timing: TTimingSettings;
     Manual: TManualCoords;
     Repair: TRepairSettings;
+    Ship: TShipSettings;      // dostrely zbraní (FindAttackPosition Board=false) + priestor na budúce rozšírenia
   end;
 
   
@@ -270,6 +290,16 @@ type
     ZoomTopY: integer;         // 100%
     ZoomPxPerPercent: extended;
     ZoomCalibrated: boolean;
+
+    // NOVE - panel so sipkami na skryvanie/zobrazenie ability/quickbelt baru.
+    // Vypocitane raz v DetectAttackButton, ulozene aj ked sa neskor Attack
+    // tlacidlo prestane davat najst (presne vtedy su potrebne na obnovu).
+    AttackButtonAnchorX: integer;
+    AttackButtonAnchorY: integer;
+    PanelExclusion: TSBRect;
+    PanelToggleX: integer;
+    PanelToggleY: integer;
+    PanelDetected: boolean;
   end;    
   
  

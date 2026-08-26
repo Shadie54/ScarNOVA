@@ -30,7 +30,8 @@ var
   // ---------------------------------------------------------------------------
   // UI prvky
   // ---------------------------------------------------------------------------
-  LastCombatActionTime: integer;    
+  LastCombatActionTime: integer;
+  LastPanelCheckTime: integer;      // NOVE - trottling pre EnsureAttackPanelOpen (MainTick)    
        
   // ---------------------------------------------------------------------------
   // UI bitmapy (nez·vislÈ od mapovej tÈmy)
@@ -60,10 +61,16 @@ var
   Bmp_AttackCooldown: TSCARBitmap;          // Attack tlaËidlo - so svetl˝m layoutom cooldownu  (cooldown hodinov˝ grafick˝ efekt)
   Bmp_HpBar_Normal: TSCARBitmap;            // HP bar - æav˝ okraj, norm·lny (zelen˝) stav
   Bmp_HpBar_Critical: TSCARBitmap;          // HP bar - æav˝ okraj, kritick˝ (Ëerven˝) stav
-  Bmp_VoodooBar: TSCARBitmap;               // Voodoo bar - æav˝ okraj (fialov·)
-  Bmp_TalentIcon_Ready: TSCARBitmap;        // talent na 100%, pripraven˝ pouûiù
-  Bmp_ChestMapCountdown: TSCARBitmap;       // countdown panel (10s odpoËet)
-  Bmp_ChestMapLeaveButton: TSCARBitmap;     // "opustiù mapu" panel (viditeæn˝, k˝m sme tam)   
+  Bmp_VoodooBar: TSCARBitmap;               // Voodoo bar - æav˝ okraj (fialov·)  
+  
+  Bmp_Voodoo_Hoodoo_Ready: TSCARBitmap;
+  Bmp_ElDorado_Ready: TSCARBitmap;        // talent na 100%, pripraven˝ pouûiù 
+  Bmp_Bastion_Ready: TSCARBitmap;
+  
+  Bmp_TravelPanel: TSCARBitmap;             // zdielana sipka - travel panel (countdown/opustit
+                                             // mapu). Predtym duplicitne ako Bmp_ChestMapCountdown
+                                             // + Bmp_ChestMapLeaveButton (identicky base64 string) -
+                                             // zjednotene pri zavedeni BotMethods (JumpMap a dalsie).
   
   
   Crystal_Vuur_Icon: TSCARBitmap;
@@ -89,5 +96,15 @@ var
   AmmoVariantNames: array[1..MAX_AMMO_VARIANTS] of string;
   AmmoVariantKeys: array[1..MAX_AMMO_VARIANTS] of integer;
   AmmoVariantCount: integer;  
+
+  BastionVariantNames: array[1..MAX_BASTION_VARIANTS] of string;
+  BastionVariantEnabled: array[1..MAX_BASTION_VARIANTS] of boolean;
+  BastionVariantCount: integer;
+
+  ItemSlotVariantNames: array[1..MAX_ITEM_SLOT_VARIANTS] of string;
+  ItemSlotVariantSlots: array[1..MAX_ITEM_SLOT_VARIANTS] of TQBSlotFlags;
+  ItemSlotVariantCount: integer;
+
+  ItemLastUsedTick: array[1..10] of integer;   // cas posledneho pouzitia kazdeho QB slotu (Krok 3)
   
   CurrentMinimapMode: TMinimapMode;

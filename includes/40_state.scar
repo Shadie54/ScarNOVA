@@ -118,6 +118,12 @@ begin
 
   CheckAndClosePopups;
 
+  if ElapsedMs - LastPanelCheckTime >= PANEL_REOPEN_CHECK_INTERVAL_MS then
+  begin
+    LastPanelCheckTime := ElapsedMs;
+    EnsureAttackPanelOpen;
+  end;
+
   savedMapTheme := Position.MapTheme;
   if TryEnterChestMap then
   begin
@@ -128,7 +134,7 @@ begin
   end;
 
   savedMapTheme := Position.MapTheme;
-  if TryEnterBonusMap(enteredBM) then
+  if JoinBonusMap(enteredBM) then
   begin
     RunBonusMapLoop(enteredBM);
     Position.MapTheme := savedMapTheme;

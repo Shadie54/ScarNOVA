@@ -24,7 +24,7 @@ const
   MAX_MAP_THEMES = 4;      // modrÈ, zelenÈ, hnedÈ
   MAX_TARGETS = 32;        // max poËet typov cieæov v poli    
   MAX_ISLAND_BITMAPS = 20;            
-  MAX_TARGET_BITMAPS = 60;
+  MAX_TARGET_BITMAPS = 100;
 
   // ---------------------------------------------------------------------------
   // Log levels
@@ -46,16 +46,46 @@ const
   
   // Vrecko pre harp˙ny (vraky) - kratöÌ dostrel, ale sprite vraku je v‰ËöÌ,
   // preto potrebuje v‰Ëöiu vn˙torn˙ hranicu, nech sa nehæad· vo vlastnej grafike
-  HARPOON_POCKET_INNER_X = 30;
+  HARPOON_POCKET_INNER_X = 40;   // +10px (26.8.2026) - klik niekedy padol do hitboxu ciela
   HARPOON_POCKET_OFFSET_X = 250;
-  HARPOON_POCKET_INNER_Y = 18;
+  HARPOON_POCKET_INNER_Y = 28;   // +10px (26.8.2026)
   HARPOON_POCKET_OFFSET_Y = 220;
 
   // Vrecko pre del· (NPC) - pÙvodnÈ hodnoty, zatiaæ bez nahl·senÈho problÈmu
-  CANNON_POCKET_INNER_X = 30;
+  CANNON_POCKET_INNER_X = 40;   // +10px (26.8.2026) - klik niekedy padol do hitboxu ciela
   CANNON_POCKET_OFFSET_X = 150;
-  CANNON_POCKET_INNER_Y = 18;
+  CANNON_POCKET_INNER_Y = 28;   // +10px (26.8.2026)
   CANNON_POCKET_OFFSET_Y = 120;
+
+  // FindWaterInRing (20_movement.scar) / FindAttackPosition (30_combat.scar) -
+  // univerzalny prevod policko->pixel (zmerane z in-game "range" indikatorov,
+  // krizovo overene cez Harpoon aj Cannon dostrel - 24.8.2026), a bezpecnostna
+  // rezerva pre "daleky" (Board=false) rozsah pocitany z Config.Ship dostrelu.
+  PX_PER_TILE_X = 30.6;
+  PX_PER_TILE_Y = 21.4;
+  FAR_RANGE_SAFETY_FACTOR = 0.75;
+  FIND_WATER_IN_RING_ATTEMPTS = 20;
+
+  // Panel so sipkami na skryvanie/zobrazenie ability/quickbelt baru (Attack
+  // tlacidlo je jeho sucastou) - offsety odvodene z realnych merani hraca
+  // (26.8.2026) relativne k Position.AttackButtonAnchorX/Y (surovy x,y bod
+  // z FindBitmapTol pre Attack tlacidlo), zvlast pre horizontalny a
+  // vertikalny layout panelu (Config.Ship.PanelOrientation).
+  PANEL_ZONE_H_OFS_X1 = -36;
+  PANEL_ZONE_H_OFS_Y1 = -35;
+  PANEL_ZONE_H_OFS_X2 = 415;
+  PANEL_ZONE_H_OFS_Y2 = 17;
+  PANEL_TOGGLE_H_OFS_X = -27;
+  PANEL_TOGGLE_H_OFS_Y = -7;
+
+  PANEL_ZONE_V_OFS_X1 = -22;
+  PANEL_ZONE_V_OFS_Y1 = -51;
+  PANEL_ZONE_V_OFS_X2 = 34;
+  PANEL_ZONE_V_OFS_Y2 = 396;
+  PANEL_TOGGLE_V_OFS_X = 7;
+  PANEL_TOGGLE_V_OFS_Y = -42;
+
+  PANEL_REOPEN_CHECK_INTERVAL_MS = 60000;   // ako casto MainTick overi Attack tlacidlo (EnsureAttackPanelOpen)
   
   ISLAND_DANGER_RADIUS_X = 20;   // TODO: doladiù podæa re·lneho dostrelu
   ISLAND_DANGER_RADIUS_Y = 15;   // TODO: doladiù podæa re·lneho dostrelu 
@@ -63,11 +93,13 @@ const
   CHESTMAP_COUNTDOWN_MIN_MS = 9000;  // ak countdown skonËÌ skÙr ako 9s, bolo to preruöenie 
   CHESTMAP_COUNTDOWN_DURATION_MS = 10000;  // fixn· dÂûka countdownu
   CHESTMAP_TELEPORT_PAUSE_MS = 1500;       // dodatoËn· pauza na teleport/naËÌtanie 
+  TRAVEL_PANEL_APPEAR_TIMEOUT_MS = 5000;    // BotMethods WaitForTravelTransition - ako dlho
+                                             // cakat, kym sa travel panel (sipka) vobec objavi
   
   POPUP_CLOSE_MAX_ATTEMPTS = 5;      // max. koæko popup okien zavrieù za sebou v jednej kontrole
   LOGIN_RECONNECT_TIMEOUT_MS = 30000; // ako dlho Ëakaù na znovupripojenie po kliku na relogin     
   
-  MAX_MOBILE_VARIANTS = 10;
+  MAX_MOBILE_VARIANTS = 60;   // zvysene z 10 - generic AllowFollow pre lubovolne NPC/Monster/Loot
 
   TARGET_RING_COLOR = 579310;
   TARGET_RING_TOLERANCE = 60;
@@ -93,7 +125,11 @@ const
   CRYSTAL_VUUR_ICON_OFFSET_X = -100;
   CRYSTAL_VUUR_ICON_OFFSET_Y = 20;
   
-  MAX_AMMO_VARIANTS = 10;
+  MAX_AMMO_VARIANTS = 60;   // zrovnane s MAX_DYN_ITEMS - kazdy TargetLoadout riadok moze mat vlastnu municiu (Faza B)
+  MAX_BASTION_VARIANTS = 60;   // rovnaky rozsah ako MAX_AMMO_VARIANTS - kazdy TargetLoadout riadok moze mat AllowBastion
+  MAX_ITEM_SLOT_VARIANTS = 60;   // rovnaky rozsah ako MAX_BASTION_VARIANTS - kazdy TargetLoadout riadok moze mat vlastny ItemSlots vyber
+
+  ITEM_UNKNOWN_COOLDOWN_MS = 5000;   // bezpecnostny fallback pre itemy s CooldownMs=0 (neoverene) - pozri IsItemOffCooldown
 
   // Virtual-key kÛdy pre kl·vesy 1-9 (ötandardnÈ Windows VK kÛdy)
   VK_KEY_1 = 49;
@@ -135,6 +171,9 @@ const
     
   ///// BOARDING   
   BOARDING_FLASH_IGNORE_MS = 1200;
+  BOARDING_VERIFY_WINDOW_MS = 2000;   // po BOARDING_FLASH_IGNORE_MS este dalsich N ms - PRIMARNY
+                                       // signal sa neberie priamo, over sa cez CheckAndContinueAttack
+                                       // (riesi predlzene prebliknutie z animacie prepadu)
   BOARDING_ICON_OFFSET_X1 = -18;   // z˙ûen· oblasù hæadania okolo n·jdenej ikonky
   BOARDING_ICON_OFFSET_Y1 = -17;
   BOARDING_ICON_OFFSET_X2 = 22;
@@ -168,4 +207,5 @@ const
 
   MAX_QUICKBELT_ENTRIES = 10;               // max poËet BM v Quickbelt zozname (sloty 0-9)   
   MAX_QB_ITEMS = 200;                       // strop poËtu poloûiek v master zozname Quickbelt itemov
+  MAX_ABILITIES = 40;                      // strop poctu abilities (talenty + cannon effects + kapitanske manevre) v Abilities[]
   BONUSMAP_MOVE_PIXEL_DISTANCE = 250;   // vzdialenosù klikacieho bodu od stredu seamap pri ˙stupovom pohybe (analog nemeckÈho pixeldistance=120-140, upravenÈ na n·ö seamap priestor)

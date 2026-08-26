@@ -18,11 +18,13 @@ program ScarNova;
 {$I includes\quickbelt_items.scar}
 {$I includes\06_configform.scar}
 {$I includes\07_settings.scar}
+{$I includes\08_bot_methods.scar}
 {$I includes\10_detection_gui.scar}
 {$I includes\11_detection_map.scar}
 {$I includes\12_detection_ship.scar}
 {$I includes\13_detection_targets.scar}
 {$I includes\14_zoom_control.scar}
+{$I includes\15_detection_abilities.scar}
 {$I includes\20_movement.scar}
 {$I includes\21_ship_status.scar}
 {$I includes\22_safety_islands.scar}
@@ -73,10 +75,10 @@ begin
   Config.Manual.MiniMap.x2 := 1832;
   Config.Manual.MiniMap.y2 := 235;
 
-  Config.Manual.RepButton.x1 := 551;
-  Config.Manual.RepButton.y1 := 693;
-  Config.Manual.RepButton.x2 := 591;
-  Config.Manual.RepButton.y2 := 733;
+  Config.Manual.RepButton.x1 := 1133;
+  Config.Manual.RepButton.y1 := 823;
+  Config.Manual.RepButton.x2 := 1173;
+  Config.Manual.RepButton.y2 := 863;
 
   Config.Manual.AttackButton.x1 := 551;
   Config.Manual.AttackButton.y1 := 314;
@@ -84,19 +86,20 @@ begin
   Config.Manual.AttackButton.y2 := 356;
 end;
 
-// Špeciálne správanie konkrétnych variantov (mobilné NPC, munícia)
-procedure ConfigureMobileTargets;
-begin
-  RegisterMobileVariant('Crystal_Vuur');
-  SetMobileVariantEnabled('Crystal_Vuur', false);
-end;
+// ConfigureMobileTargets (hardcoded RegisterMobileVariant('Crystal_Vuur') +
+// SetMobileVariantEnabled(false)) bola ODSTRANENA (Krok upratovanie,
+// 23.8.2026) - mobilne sledovanie sa dnes uplne riesi cez AllowFollow
+// checkbox v NPC/Monsters/Loot zozname + ApplyTargetLoadoutsToRuntime
+// (13_detection_targets.scar), ktora pre kazdy riadok automaticky
+// RegisterMobileVariant/SetMobileVariantEnabled podla AllowFollow - takze
+// funguje pre lubovolne zaskrtnute NPC, nielen pre Crystal_Vuur natvrdo.
 
-procedure ConfigureAmmoVariants;
-begin
-  RegisterAmmoForVariant('Crystal_Vuur', VK_KEY_1);
-  RegisterAmmoForVariant('Crystal_Raider', VK_KEY_1);
-  RegisterAmmoForVariant('Sal_Monella', VK_KEY_1);
-end;
+// ConfigureAmmoVariants (hardcoded RegisterAmmoForVariant volania) bola
+// ODSTRANENA (Faza B) - municia sa teraz uplne riesi cez TargetLoadouts +
+// Quickbelt (AmmoSlotIndex), pozri ApplyTargetLoadoutsToRuntime volanu
+// nizsie po ProcessConfig. Ak nejake NPC/Monster/Loot potrebuje vlastnu
+// municiu, priraduj mu ju v NPC/Monsters zalozke formulara (dropdown
+// Municia), nie tu.
 
 // =============================================================================
 //
@@ -121,10 +124,9 @@ begin
   // LoadBitmaps PRED ShowConfigForm — formulár èerpá master list variantov
   // priamo z TargetBitmaps (naplnených v LoadBitmaps), nie zo samostatného
   // pevného zoznamu.
-  LoadBitmaps;          
-  LoadQuickbeltItems
-  ConfigureMobileTargets;
-  ConfigureAmmoVariants;
+  LoadBitmaps;
+  LoadQuickbeltItems;
+  LoadAbilities;
 
   if not ShowConfigForm then
   begin
@@ -133,6 +135,11 @@ begin
   end;
 
   ProcessConfig;
+
+  // Faza B: az TU su Config.TargetLoadouts[] realne naplnene (formular je
+  // zatvoreny) - premietne AllowFollow/AmmoSlotIndex kazdeho riadku do
+  // runtime registrov (nahradza povodnu hardcoded ConfigureAmmoVariants).
+  ApplyTargetLoadoutsToRuntime;
 
   LogInfo('Pauza pred detekciou: ' + IntToStr(Config.Timing.StartWait) + ' ms');
   LogInfo('Prepni sa do okna Seafight!');

@@ -219,3 +219,58 @@ begin
 
   SetMousePos(newX, newY);
 end;
+
+// -----------------------------------------------------------------------------
+// Bezpecny prevod retazca s desatinnou ciarkou/bodkou (napr. "20.7") na
+// extended, bez spoliehania sa na neoverene StrToFloat(Def) - projekt doteraz
+// pouziva len StrToIntDef (isto dostupny), preto rucne rozdelenie na
+// celociselnu a desatinnu cast cez Pos/Copy + StrToIntDef. Pri akomkolvek
+// probleme s parsovanim vrati defVal.
+// -----------------------------------------------------------------------------
+function SafeStrToExtended(s: string; defVal: extended): extended;
+var
+  sepPos, intPart, fracPart, fracDigits, i: integer;
+  fracStr: string;
+  divisor: extended;
+begin
+  Result := defVal;
+  if s = '' then Exit;
+
+  sepPos := Pos('.', s);
+  if sepPos = 0 then sepPos := Pos(',', s);
+
+  if sepPos = 0 then
+  begin
+    intPart := StrToIntDef(s, -999999999);
+    if intPart = -999999999 then Exit;
+    Result := intPart;
+    Exit;
+  end;
+
+  intPart := StrToIntDef(Copy(s, 1, sepPos - 1), -999999999);
+  fracStr := Copy(s, sepPos + 1, Length(s) - sepPos);
+  fracPart := StrToIntDef(fracStr, -1);
+
+  if (intPart = -999999999) or (fracPart = -1) then Exit;
+
+  fracDigits := Length(fracStr);
+  divisor := 1;
+  for i := 1 to fracDigits do
+    divisor := divisor * 10;
+
+  Result := intPart + (fracPart / divisor);
+end;
+
+// -----------------------------------------------------------------------------
+// Kontrola, ci bod lezi v no-click zone panelu so sipkami (skryvanie/
+// zobrazovanie ability/quickbelt baru vedla Attack tlacidla). Pouziva sa vo
+// FindWaterNear/FindWaterInRing/FindRandomWaterPointInViewport (20_movement.scar),
+// aby nahodny "poistny" klik nikdy netrafil do panelu (co ho moze omylom skryt
+// alebo prepnut municiu/item). Bezpecne aj ked panel este nebol detekovany.
+// -----------------------------------------------------------------------------
+function IsInPanelZone(px, py: integer): boolean;
+begin
+  Result := Position.PanelDetected and
+            (px >= Position.PanelExclusion.x1) and (px <= Position.PanelExclusion.x2) and
+            (py >= Position.PanelExclusion.y1) and (py <= Position.PanelExclusion.y2);
+end;

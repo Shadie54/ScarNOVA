@@ -99,6 +99,7 @@ type
     TabMonsters: TTabSheet;
     TabLoot: TTabSheet;
     TabBM: TTabSheet;
+    TabShip: TTabSheet;
     Button1: TButton;
 
     // Hlavné: základ
@@ -138,6 +139,16 @@ type
     lblMaxDist: TLabel;
     edtMaxDist: TEdit;
 
+    // Loï
+    gbWeaponRange: TGroupBox;
+    lblHarpoonRange: TLabel;
+    edtHarpoonRange: TEdit;
+    lblCannonRange: TLabel;
+    edtCannonRange: TEdit;
+    gbPanelOrientation: TGroupBox;
+    rbPanelHorizontal: TRadioButton;
+    rbPanelVertical: TRadioButton;
+
     // Quickbelt
     QuickbeltUI: TQuickbeltUI;
 
@@ -163,6 +174,9 @@ const
 
   // Horny panel - box pre predvyplnenie itemov noveho NPC (zive z Quickbeltu)
   TOP_ITEMBOX_TOP = 85;
+  TOP_ITEMBOX_TOP2 = 107;   // 2. riadok item-checkboxov v hornom "pridaj NPC" paneli
+                            // (Krok upratovanie, 23.8.2026) - 10 polozok x 135px sa
+                            // do 740px panelu nezmesti na jeden riadok, orezavalo to
   TOP_ITEMBOX_HEIGHT = 50;
   TOP_ITEM_WIDTH = 135;
   LISTPANEL_TOP = 140;      // posunute nizsie kvoli TOP_ITEMBOX
@@ -267,6 +281,20 @@ const
 var
   QBCategoryOrder: array[1..QB_CATEGORY_COUNT] of TQuickbeltCategory;
 
+const
+  QB_ICON_SIZE = 64;
+  QB_ICON_GAP = 10;
+  QB_ICON_LABEL_HEIGHT = 26;
+  QB_ICON_GRID_COLS = 6;
+
+var
+  QBPickerForm: TForm;
+  QBPickerTargetSlot: integer;
+  QBPickerFilteredIdx: array[1..MAX_QB_ITEMS] of integer;
+  QBPickerFilteredCount: integer;
+  QBPickerExistingIdx: array[1..MAX_QB_ITEMS] of integer;
+  QBPickerExistingCount: integer;
+
 procedure InitQBCategoryOrder;
 begin
   QBCategoryOrder[1] := qcAmmo;
@@ -323,12 +351,14 @@ begin
   begin
     ConfigForm.QuickbeltUI.CmbItem[idx].Items.Clear;
     ConfigForm.QuickbeltUI.CmbItem[idx].Enabled := false;
+    ConfigForm.QuickbeltUI.BtnMore[idx].Enabled := false;
     ConfigForm.QuickbeltUI.PnlRow[idx].Color := clBtnFace;
     Exit;
   end;
 
   cat := QBCategoryOrder[catIdx];
   ConfigForm.QuickbeltUI.CmbItem[idx].Enabled := true;
+  ConfigForm.QuickbeltUI.BtnMore[idx].Enabled := true;
   QBBuildItemCombo(ConfigForm.QuickbeltUI.CmbItem[idx], cat);
   ConfigForm.QuickbeltUI.PnlRow[idx].Color := QBCategoryColor(cat);
 end;
@@ -422,6 +452,194 @@ begin
     Result := QBCategoryOrder[catIdx];
 end;
 
+// -----------------------------------------------------------------------------
+// "..." (BtnMore) - otvori popup s mriezkou ikoniek pre aktualnu kategoriu
+// daneho riadku (idx), v rovnakom poradi ako droplist CmbItem[idx] (t.j. v
+// poradi v akom su ulozene v QuickbeltItems[] - viz LoadQuickbeltItems v
+// quickbelt_items.scar, poradie zodpoveda realnym in-game panelom).
+//
+// Zobrazuju sa len itemy s vyplnenym IconPath, KTORY REALNE EXISTUJE
+// (FileExists) - to je poistka pre pripad, ze .jpg subor bol medzitym
+// premenovany/zmazany, aj ked IconPath v datach uz nastaveny je. Chybajuce
+// ikonky sa v mriezke jednoducho vynechaju.
+//
+// Klik na ikonku nastavi CmbItem[idx].ItemIndex a explicitne zavola
+// RefreshAllDynListsFromQB (rovnaky vzor ako QBItemChange) - nastavenie
+// ItemIndex z kodu samo o sebe OnChange nevyvola.
+// -----------------------------------------------------------------------------
+
+procedure QBPickerImageClick(Sender: TObject);
+var itemIdx: integer;
+begin
+  itemIdx := TImage(Sender).Tag;
+  if (itemIdx >= 1) and (itemIdx <= QBPickerFilteredCount) then
+  begin
+    ConfigForm.QuickbeltUI.CmbItem[QBPickerTargetSlot].ItemIndex := itemIdx;
+    RefreshAllDynListsFromQB;
+  end;
+  QBPickerForm.ModalResult := mrOk;
+end;
+
+procedure QBPickerCancelClick(Sender: TObject);
+begin
+  QBPickerForm.ModalResult := mrCancel;
+end;
+
+procedure QBBtnMoreClick(Sender: TObject);
+var
+  idx, i, filteredIdx, col, row, gx, gy, gridRows, colWidth, rowHeight, qi: integer;
+  cat: TQuickbeltCategory;
+  fullPath: string;
+  img: TImage;
+  lbl: TLabel;
+  btnCancel: TButton;
+begin
+  idx := 0;
+  for i := 1 to 10 do
+  begin
+    if Sender = ConfigForm.QuickbeltUI.BtnMore[i] then
+    begin
+      idx := i;
+      Break;
+    end;
+  end;
+  if idx = 0 then
+    Exit;
+
+  if ConfigForm.QuickbeltUI.CmbCategory[idx].ItemIndex <= 0 then
+    Exit;   // ziadna kategoria zvolena - BtnMore by v tomto stave nemal byt ani Enabled, poistka navyse
+
+  QBPickerTargetSlot := idx;
+  cat := QBGetSelectedCategory(idx);
+
+  QBPickerFilteredCount := 0;
+  for i := 1 to QuickbeltItemCount do
+  begin
+    if QuickbeltItems[i].Category = cat then
+    begin
+      Inc(QBPickerFilteredCount);
+      QBPickerFilteredIdx[QBPickerFilteredCount] := i;
+    end;
+  end;
+
+  QBPickerExistingCount := 0;
+  for filteredIdx := 1 to QBPickerFilteredCount do
+  begin
+    qi := QBPickerFilteredIdx[filteredIdx];
+    if QuickbeltItems[qi].IconPath <> '' then
+    begin
+      fullPath := ScriptPath + QuickbeltItems[qi].IconPath;
+      if FileExists(fullPath) then
+      begin
+        Inc(QBPickerExistingCount);
+        QBPickerExistingIdx[QBPickerExistingCount] := filteredIdx;
+      end;
+    end;
+  end;
+
+  colWidth := QB_ICON_SIZE + QB_ICON_GAP;
+  rowHeight := QB_ICON_SIZE + QB_ICON_GAP + QB_ICON_LABEL_HEIGHT;
+
+  QBPickerForm := CreateForm;
+
+  if QBPickerExistingCount = 0 then
+  begin
+    with QBPickerForm do
+    begin
+      Caption := 'Vyber itemu - ' + QuickbeltCategoryToStr(cat);
+      ClientWidth := 420;
+      ClientHeight := 90;
+      Left := 250; Top := 100;
+    end;
+    with TLabel.Create(QBPickerForm) do
+    begin
+      Parent := QBPickerForm;
+      Left := 12; Top := 14;
+      Width := 396;
+      Caption := 'Ziadny item z kategorie "' + QuickbeltCategoryToStr(cat) +
+                 '" nema (zatial) ikonku v includes\icons\.';
+    end;
+    btnCancel := TButton.Create(QBPickerForm);
+    with btnCancel do
+    begin
+      Parent := QBPickerForm;
+      Left := 165; Top := 50; Width := 90; Height := 25;
+      Caption := 'Zavriet';
+      OnClick := @QBPickerCancelClick;
+    end;
+    QBPickerForm.ShowModal;
+    FreeForm(QBPickerForm);
+    Exit;
+  end;
+
+  gridRows := ((QBPickerExistingCount - 1) div QB_ICON_GRID_COLS) + 1;
+
+  with QBPickerForm do
+  begin
+    Caption := 'Vyber itemu - ' + QuickbeltCategoryToStr(cat) +
+               ' (' + IntToStr(QBPickerExistingCount) + ' / ' + IntToStr(QBPickerFilteredCount) + ' ma ikonku)';
+    ClientWidth := QB_ICON_GRID_COLS * colWidth + QB_ICON_GAP;
+    ClientHeight := gridRows * rowHeight + QB_ICON_GAP + 40;
+    Left := 250; Top := 100;
+    ShowHint := true;
+  end;
+
+  for i := 1 to QBPickerExistingCount do
+  begin
+    filteredIdx := QBPickerExistingIdx[i];
+    qi := QBPickerFilteredIdx[filteredIdx];
+    col := (i - 1) mod QB_ICON_GRID_COLS;
+    row := (i - 1) div QB_ICON_GRID_COLS;
+    gx := QB_ICON_GAP + col * colWidth;
+    gy := QB_ICON_GAP + row * rowHeight;
+
+    fullPath := ScriptPath + QuickbeltItems[qi].IconPath;
+
+    img := TImage.Create(QBPickerForm);
+    with img do
+    begin
+      Parent := QBPickerForm;
+      Left := gx; Top := gy;
+      Width := QB_ICON_SIZE; Height := QB_ICON_SIZE;
+      Stretch := true;
+      ShowHint := true;
+      Hint := QuickbeltItems[qi].Name + #13#10 + QuickbeltItems[qi].Stats;
+      Tag := filteredIdx;
+      OnClick := @QBPickerImageClick;
+    end;
+    LoadFromFile(img, fullPath);
+
+    lbl := TLabel.Create(QBPickerForm);
+    with lbl do
+    begin
+      Parent := QBPickerForm;
+      AutoSize := false;
+      WordWrap := true;
+      Alignment := taCenter;
+      Font.Size := 7;
+      Left := gx - ((colWidth - QB_ICON_GAP - QB_ICON_SIZE) div 2);
+      Top := gy + QB_ICON_SIZE + 2;
+      Width := colWidth - QB_ICON_GAP;
+      Height := QB_ICON_LABEL_HEIGHT - 2;
+      Caption := QuickbeltItems[qi].Name;
+    end;
+  end;
+
+  btnCancel := TButton.Create(QBPickerForm);
+  with btnCancel do
+  begin
+    Parent := QBPickerForm;
+    Left := QB_ICON_GAP;
+    Top := QBPickerForm.ClientHeight - 30;
+    Width := 90; Height := 25;
+    Caption := 'Zavriet';
+    OnClick := @QBPickerCancelClick;
+  end;
+
+  QBPickerForm.ShowModal;
+  FreeForm(QBPickerForm);
+end;
+
 procedure QBInitUI(var qb: TQuickbeltUI; parentTab: TTabSheet);
 var
   i, y, c: integer;
@@ -477,7 +695,8 @@ begin
     begin
       Parent := qb.PnlRow[i]; Left := 295; Top := 3; Width := 30; Height := 23;
       Caption := '...';
-      Enabled := false;
+      Enabled := false;   // synchronizuje sa s CmbItem[i] cez QBRowRefresh (kategoria zvolena -> oboje true)
+      OnClick := @QBBtnMoreClick;
     end;
   end;
 
@@ -664,18 +883,32 @@ end;
 // Prepozicuje/premenuje/skryje horny item-checklist (pool indexovany
 // QB slotom 1..10) podla aktualneho zive citaneho stavu Quickbeltu.
 procedure DynListRebuildItemTop(var list: TDynList);
-var i, x: integer; itemName: string;
+var i, matchCount: integer; itemName: string;
 begin
-  x := DYN_LIST_LEFT;
+  matchCount := 0;
   for i := 1 to 10 do
   begin
     itemName := QBSlotItemName(i);
     if itemName <> '' then
     begin
-      list.ChkItemTop[i].Left := x;
+      matchCount := matchCount + 1;
+
+      // 2 riadky po 5 (rovnaky vzor ako DynListRefreshRowItemChecklist
+      // nizsie - LOADOUT_SUBROW2_Y/LOADOUT_SUBROW3_Y), aby sa 10 poloziek
+      // zmestilo do sirky panelu namiesto orezania mimo viditelnu oblast.
+      if matchCount <= 5 then
+      begin
+        list.ChkItemTop[i].Left := DYN_LIST_LEFT + (matchCount - 1) * TOP_ITEM_WIDTH;
+        list.ChkItemTop[i].Top := TOP_ITEMBOX_TOP;
+      end
+      else
+      begin
+        list.ChkItemTop[i].Left := DYN_LIST_LEFT + (matchCount - 6) * TOP_ITEM_WIDTH;
+        list.ChkItemTop[i].Top := TOP_ITEMBOX_TOP2;
+      end;
+
       list.ChkItemTop[i].Caption := itemName;
       list.ChkItemTop[i].Visible := true;
-      x := x + TOP_ITEM_WIDTH;
     end
     else
       list.ChkItemTop[i].Visible := false;
@@ -1744,6 +1977,7 @@ begin
     TabMonsters := TTabSheet.Create(Form1);
     TabLoot := TTabSheet.Create(Form1);
     TabBM := TTabSheet.Create(Form1);
+    TabShip := TTabSheet.Create(Form1);
     Button1 := TButton.Create(Form1);
 
     lblHours := TLabel.Create(Form1);
@@ -1779,6 +2013,15 @@ begin
     lblMaxDist := TLabel.Create(Form1);
     edtMaxDist := TEdit.Create(Form1);
 
+    gbWeaponRange := TGroupBox.Create(Form1);
+    lblHarpoonRange := TLabel.Create(Form1);
+    edtHarpoonRange := TEdit.Create(Form1);
+    lblCannonRange := TLabel.Create(Form1);
+    edtCannonRange := TEdit.Create(Form1);
+    gbPanelOrientation := TGroupBox.Create(Form1);
+    rbPanelHorizontal := TRadioButton.Create(Form1);
+    rbPanelVertical := TRadioButton.Create(Form1);
+
     with Form1 do
     begin
       Left := 250;
@@ -1803,6 +2046,7 @@ begin
     end;
 
     with TabGeneral do begin PageControl := PageControl1; Caption := 'Hlavne'; end;
+    with TabShip do begin PageControl := PageControl1; Caption := 'Loï'; end;
     with TabQuickbelt do begin PageControl := PageControl1; Caption := 'Quickbelt'; end;
     with TabNPC do begin PageControl := PageControl1; Caption := 'NPC'; end;
     with TabMonsters do begin PageControl := PageControl1; Caption := 'Monsters'; end;
@@ -1983,6 +2227,50 @@ begin
 
     BMListInitUI(BMList, TabBM, @BMListItemAddClick, @BMListSearchChange);
 
+    // ===================== TAB: LOÏ =====================
+
+    with gbWeaponRange do
+    begin
+      Parent := TabShip; Left := 20; Top := 20; Width := 400; Height := 110;
+      Caption := 'Nastavenie dostrelov';
+    end;
+
+    with lblCannonRange do
+    begin
+      Parent := gbWeaponRange; Left := 15; Top := 25; Caption := 'Delá:';
+    end;
+    with edtCannonRange do
+    begin
+      Parent := gbWeaponRange; Left := 220; Top := 22; Width := 60; Height := 21;
+      Text := '36.941'; TabOrder := 14;
+    end;
+
+    with lblHarpoonRange do
+    begin
+      Parent := gbWeaponRange; Left := 15; Top := 60; Caption := 'Harpúny:';
+    end;
+    with edtHarpoonRange do
+    begin
+      Parent := gbWeaponRange; Left := 220; Top := 57; Width := 60; Height := 21;
+      Text := '20.7'; TabOrder := 15;
+    end;
+
+    with gbPanelOrientation do
+    begin
+      Parent := TabShip; Left := 20; Top := 145; Width := 400; Height := 80;
+      Caption := 'Layout panelu so sipkami (vedla Attack tlacidla)';
+    end;
+    with rbPanelHorizontal do
+    begin
+      Parent := gbPanelOrientation; Left := 15; Top := 25; Width := 370; Height := 17;
+      Caption := 'Horizontalny (sipky vlavo, panel sa rozklada doprava)'; Checked := True;
+    end;
+    with rbPanelVertical do
+    begin
+      Parent := gbPanelOrientation; Left := 15; Top := 50; Width := 370; Height := 17;
+      Caption := 'Vertikalny (sipky hore, panel sa rozklada nadol)'; Checked := False;
+    end;
+
     // ===================== TLACIDLO =====================
 
     with Button1 do
@@ -2089,6 +2377,14 @@ begin
   Config.BM.MinDistPixels := StrToIntDef(ConfigForm.edtMinDist.Text, 5);
   Config.BM.MaxDistPixels := StrToIntDef(ConfigForm.edtMaxDist.Text, 7);
 
+  // Loï - dostrel zbraní (pre FindAttackPosition Board=false)
+  Config.Ship.HarpoonRangeTiles := SafeStrToExtended(ConfigForm.edtHarpoonRange.Text, 20.7);
+  Config.Ship.CannonRangeTiles := SafeStrToExtended(ConfigForm.edtCannonRange.Text, 36.941);
+  if ConfigForm.rbPanelVertical.Checked then
+    Config.Ship.PanelOrientation := poVertical
+  else
+    Config.Ship.PanelOrientation := poHorizontal;
+
   Config.BM.EntryCount := 0;
   for i := 1 to ConfigForm.BMList.ItemCount do
   begin
@@ -2131,7 +2427,49 @@ begin
 
   for i := 1 to ConfigForm.LootList.ItemCount do
     SetTargetPriority(ConfigForm.LootList.ItemNames[i], MAX_DYN_ITEMS - i + 1);
-    
+
+  // Faza B: naplnenie Config.TargetLoadouts[] z dynamickych zoznamov
+  // (poradie NPC, Monsters, Loot). Kazdy zoznam moze mat samostatne az
+  // MAX_DYN_ITEMS polozok, ale Config.TargetLoadouts je jedno spolocne
+  // pole array[1..MAX_DYN_ITEMS] - guard + LogWarn pri prekroceni.
+  Config.TargetLoadoutCount := 0;
+
+  for i := 1 to ConfigForm.NPCList.ItemCount do
+  begin
+    if Config.TargetLoadoutCount < MAX_DYN_ITEMS then
+    begin
+      Config.TargetLoadoutCount := Config.TargetLoadoutCount + 1;
+      Config.TargetLoadouts[Config.TargetLoadoutCount] := ConfigForm.NPCList.Loadouts[i];
+    end
+    else
+      LogWarn('ShowConfigForm: prekroceny MAX_DYN_ITEMS pri kopirovani NPCList.Loadouts - riadok "' +
+              ConfigForm.NPCList.ItemNames[i] + '" preskoceny.');
+  end;
+
+  for i := 1 to ConfigForm.MonstersList.ItemCount do
+  begin
+    if Config.TargetLoadoutCount < MAX_DYN_ITEMS then
+    begin
+      Config.TargetLoadoutCount := Config.TargetLoadoutCount + 1;
+      Config.TargetLoadouts[Config.TargetLoadoutCount] := ConfigForm.MonstersList.Loadouts[i];
+    end
+    else
+      LogWarn('ShowConfigForm: prekroceny MAX_DYN_ITEMS pri kopirovani MonstersList.Loadouts - riadok "' +
+              ConfigForm.MonstersList.ItemNames[i] + '" preskoceny.');
+  end;
+
+  for i := 1 to ConfigForm.LootList.ItemCount do
+  begin
+    if Config.TargetLoadoutCount < MAX_DYN_ITEMS then
+    begin
+      Config.TargetLoadoutCount := Config.TargetLoadoutCount + 1;
+      Config.TargetLoadouts[Config.TargetLoadoutCount] := ConfigForm.LootList.Loadouts[i];
+    end
+    else
+      LogWarn('ShowConfigForm: prekroceny MAX_DYN_ITEMS pri kopirovani LootList.Loadouts - riadok "' +
+              ConfigForm.LootList.ItemNames[i] + '" preskoceny.');
+  end;
+
   BuildTargetSearchOrder;
 
   FreeForm(ConfigForm.Form1);

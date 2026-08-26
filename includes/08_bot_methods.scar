@@ -1,0 +1,191 @@
+// =============================================================================
+// 08_BOT_METHODS.SCAR
+// BotMethods - zdielana vrstva pomenovanych, nizkourovnovych hernych akcii
+// (jedna klavesa / jeden klik), namiesto toho, aby boli natvrdo roztrusene
+// po jednotlivych moduloch. Inspirovane pomenovanim z ineho (C++) Seafight
+// bota - detaily navrhu pozri claude/faza-c-plan.md.
+//
+// Dolezite: tieto funkcie su LEN samotna akcia. Rozhodovanie KEDY a CI ju
+// pouzit ostava tam, kde uz je (30_combat.scar, 31_repair.scar, ...) - ziadna
+// zmena existujucej rozhodovacej logiky, len pomenovanie samotneho kroku.
+//
+// Uz existujuce, dobre pomenovane akcie (Attack/StopAttack v 30_combat.scar,
+// MoveToPoint v 20_movement.scar, JoinBonusMap v 34_bonus_maps.scar) tu
+// NIE su duplikovane - ostavaju na svojom pôvodnom mieste.
+// =============================================================================
+
+// Forward - HandleRepair je definovana az v 31_repair.scar (nacita sa neskor),
+// WaitForTravelTransition ju ale potrebuje volat uz tu (rovnaky vzor ako
+// "procedure StopAttack; forward;" v 31_repair.scar).
+procedure HandleRepair; forward;
+
+// -----------------------------------------------------------------------------
+// Skupina 1 - realne pouzivane akcie, vytiahnute z predtym votknuteho kodu
+// (BoardShip z WaitForTargetDestroyed, Repair z HandleRepair, Revive z
+// HandleSunkRepair, ActivateItem z TryUseCombatItems - vsetko 30_combat.scar/
+// 31_repair.scar).
+// -----------------------------------------------------------------------------
+
+procedure BoardShip;
+begin
+  PressVKey(Config.Keys.Boarding);
+end;
+
+procedure Repair;
+begin
+  PressVKey(Config.Keys.Repair);
+end;
+
+// x, y = suradnice uz najdeneho tlacidla (Standard alebo Emergency Repairs) -
+// vyhladanie zostava v HandleSunkRepair, tato funkcia je len samotny klik.
+procedure Revive(x, y: integer);
+begin
+  ClickAt(x, y);
+end;
+
+// vkKey = uz vypocitany VK kod slotu (0-9) - vyber slotu zostava v
+// TryUseCombatItems, tato funkcia je len samotne stlacenie.
+procedure ActivateItem(vkKey: integer);
+begin
+  PressVKey(vkKey);
+end;
+
+// -----------------------------------------------------------------------------
+// Zdielany "travel panel" (sipka). Rovnaky panel sa pouziva pre Logout,
+// Teleport, JumpMap (zmena mapy na okraji), aj join/leave bonusovych/raid/
+// safehaven map - lisi sa len text/dlzka okolo sipky, samotna sipka je
+// vzdy rovnaka. Bmp_TravelPanel (05_bitmaps.scar) je tesny vyrez len tejto
+// sipky - potvrdene uzivatelom, ze existujuca Bmp_ChestMapCountdown/
+// Bmp_ChestMapLeaveButton bitmapa (teraz zjednotena pod timto menom) uz je
+// takto tesne orezana.
+// -----------------------------------------------------------------------------
+
+function IsTravelPanelVisible: boolean;
+var x, y: integer;
+begin
+  Result := FindBitmapTol(x, y, Bmp_TravelPanel, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
+end;
+
+// Pocka na objavenie panelu (s timeoutom TRAVEL_PANEL_APPEAR_TIMEOUT_MS),
+// potom na jeho zmiznutie - pocas cakania priebezne povoluje opravu (rovnaky
+// vzor ako HandleRepair v hlavnej slucke WaitForTargetDestroyed, potvrdene
+// uzivatelom ako ziaduce aj tu). Ak minDurationMs > 0 a panel zmizol skor,
+// povazuje sa to za prerusenie (napr. utok na lod pocas countdownu) -
+// Result := false. minDurationMs = 0 pre insta prechody (ziadna kontrola
+// predcasnosti, rychle zmiznutie je tam ocakavany spravny vysledok).
+function WaitForTravelTransition(minDurationMs: integer): boolean;
+var
+  elapsed, startTime: integer;
+  appeared: boolean;
+begin
+  Result := false;
+  appeared := false;
+  elapsed := 0;
+
+  while elapsed < TRAVEL_PANEL_APPEAR_TIMEOUT_MS do
+  begin
+    if IsTravelPanelVisible then
+    begin
+      appeared := true;
+      Break;
+    end;
+    Wait(200);
+    elapsed := elapsed + 200;
+  end;
+
+  if not appeared then
+  begin
+    LogWarn('WaitForTravelTransition: travel panel sa neobjavil do ' +
+            IntToStr(TRAVEL_PANEL_APPEAR_TIMEOUT_MS) + 'ms.');
+    Exit;
+  end;
+
+  startTime := GetSystemTime;
+
+  while IsTravelPanelVisible do
+  begin
+    HandleRepair;
+    Wait(300);
+  end;
+
+  elapsed := GetSystemTime - startTime;
+
+  if (minDurationMs > 0) and (elapsed < minDurationMs) then
+  begin
+    LogWarn('WaitForTravelTransition: prechod skoncil predcasne (' + IntToStr(elapsed) +
+            'ms, ocakavane aspon ' + IntToStr(minDurationMs) + 'ms) - mozne prerusenie.');
+    Exit;
+  end;
+
+  LogInfo('WaitForTravelTransition: prechod dokonceny (' + IntToStr(elapsed) + 'ms).');
+  Result := true;
+end;
+
+// -----------------------------------------------------------------------------
+// JumpMap - zmena mapy na okraji. Panel sa objavuje AUTOMATICKY, ked je lod
+// pri kraji mapy - volat len na konkretny pokyn (nie kazdy tick), presne
+// kedy sa bude volat sa doladi neskor. Insta prechod (ziadny odpocet),
+// preto minDurationMs = 0 - ziadne obmedzenia (potvrdene uzivatelom).
+// -----------------------------------------------------------------------------
+
+function JumpMap: boolean;
+begin
+  Result := WaitForTravelTransition(0);
+end;
+
+// -----------------------------------------------------------------------------
+// Placeholdery - zatial bez realneho tela, cakaju na neskorsiu implementaciu.
+// Predbezne casy z konverzacie (doladia sa presne pri realnej implementacii
+// kazdej): Logout 10s (premium ucet) / 15s (bezny ucet); join/leave
+// bonusovej mapy 15s/15s; JoinSafeHeaven 15s, opustenie z okraja insta.
+// -----------------------------------------------------------------------------
+
+procedure StopRepair;
+begin
+  // TODO: zatial neimplementovane
+end;
+
+function ReviveRaid: boolean;
+begin
+  Result := false; // TODO: zatial neimplementovane
+end;
+
+function JoinSafeHeaven: boolean;
+begin
+  Result := false; // TODO: zatial neimplementovane
+end;
+
+function Logout: boolean;
+begin
+  Result := false; // TODO: zatial neimplementovane
+end;
+
+function AcceptLoginBonus: boolean;
+begin
+  Result := false; // TODO: zatial neimplementovane
+end;
+
+function AcceptQuest: boolean;
+begin
+  Result := false; // TODO: zatial neimplementovane
+end;
+
+function AbortQuest: boolean;
+begin
+  Result := false; // TODO: zatial neimplementovane
+end;
+
+function Teleport: boolean;
+begin
+  Result := false; // TODO: zatial neimplementovane
+end;
+
+procedure ChangeDesign;
+begin
+  // TODO: zatial neimplementovane
+end;
+
+procedure ActivateRocket;
+begin
+  // TODO: zatial neimplementovane
+end;

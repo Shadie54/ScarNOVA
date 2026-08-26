@@ -7,7 +7,7 @@
 // stavu stre¾by (IsAttackButtonVisible namiesto h¾adania "atttacking" bitmapy).
 //
 // Vstup: Quickbelt slot klávesa (0-9) -> countdown -> teleport na BM arénu.
-// Detekcia "som na BM": zdie¾aná bitmapa s El Doradom (Bmp_ChestMapLeaveButton).
+// Detekcia "som na BM": zdie¾aná bitmapa s El Doradom (Bmp_TravelPanel).
 //
 // Meranie vzdialenosti NPC: na MINIMAPE (nie seamape), v jednotkách pixelov
 // minimapy (90x90px). MinDistPixels/MaxDistPixels sú empiricky nastavite¾né
@@ -28,7 +28,7 @@
 function IsOnBonusMap: boolean;
 var x, y: integer;
 begin
-  Result := FindBitmapTol(x, y, Bmp_ChestMapLeaveButton, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
+  Result := FindBitmapTol(x, y, Bmp_TravelPanel, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
 end;
 
 // -----------------------------------------------------------------------------
@@ -39,7 +39,7 @@ end;
 // predcasne prerusenie a skusi sa dalsi slot v poradi.
 // -----------------------------------------------------------------------------
 
-function TryEnterBonusMap(var enteredEntry: TBMEntry): boolean;
+function JoinBonusMap(var enteredEntry: TBMEntry): boolean;
 var
   i: integer;
   waitStart, elapsed: integer;
@@ -51,7 +51,7 @@ begin
     if not Config.BM.Entries[i].Enabled then
       Continue;
 
-    LogInfo('TryEnterBonusMap: skúšam vstup - ' + Config.BM.Entries[i].Name +
+    LogInfo('JoinBonusMap: skúšam vstup - ' + Config.BM.Entries[i].Name +
             ' (slot ' + IntToStr(Config.BM.Entries[i].SlotKey - VK_KEY_0) + ').');
 
     PressVKey(Config.BM.Entries[i].SlotKey);
@@ -59,13 +59,13 @@ begin
 
     if not IsCountdownVisible then
     begin
-      LogWarn('TryEnterBonusMap: ' + Config.BM.Entries[i].Name +
+      LogWarn('JoinBonusMap: ' + Config.BM.Entries[i].Name +
               ' - countdown sa nespustil, skúšam ïalší slot.');
       Continue;
     end;
 
     waitStart := GetSystemTime;
-    LogInfo('TryEnterBonusMap: countdown beží, èakám na reálny signál...');
+    LogInfo('JoinBonusMap: countdown beží, èakám na reálny signál...');
 
     while IsCountdownVisible do
     begin
@@ -73,7 +73,7 @@ begin
       elapsed := GetSystemTime - waitStart;
       if elapsed > (BONUSMAP_COUNTDOWN_DURATION_MS + 5000) then
       begin
-        LogWarn('TryEnterBonusMap: countdown nezmizol ani po ' + IntToStr(elapsed) +
+        LogWarn('JoinBonusMap: countdown nezmizol ani po ' + IntToStr(elapsed) +
                 'ms - poistka, prerušujem èakanie.');
         Break;
       end;
@@ -82,30 +82,30 @@ begin
     elapsed := GetSystemTime - waitStart;
     if elapsed < BONUSMAP_COUNTDOWN_MIN_MS then
     begin
-      LogWarn('TryEnterBonusMap: ' + Config.BM.Entries[i].Name +
+      LogWarn('JoinBonusMap: ' + Config.BM.Entries[i].Name +
               ' - countdown skonèil predèasne (' + IntToStr(elapsed) +
               'ms), pravdepodobne mapa nie je zložená. Skúšam ïalší slot.');
       Continue;
     end;
 
-    LogInfo('TryEnterBonusMap: countdown skutoène skonèil po ' + IntToStr(elapsed) + 'ms.');
+    LogInfo('JoinBonusMap: countdown skutoène skonèil po ' + IntToStr(elapsed) + 'ms.');
     Wait(BONUSMAP_TELEPORT_PAUSE_MS);
 
     if IsOnBonusMap then
     begin
-      LogInfo('TryEnterBonusMap: ÚSPECH! Vstup na ' + Config.BM.Entries[i].Name + ' potvrdený.');
+      LogInfo('JoinBonusMap: ÚSPECH! Vstup na ' + Config.BM.Entries[i].Name + ' potvrdený.');
       enteredEntry := Config.BM.Entries[i];
 
       if not ResolveMapTheme then
-        LogWarn('TryEnterBonusMap: auto-detekcia mapovej témy zlyhala, Position.MapTheme zostáva nezmenená.')
+        LogWarn('JoinBonusMap: auto-detekcia mapovej témy zlyhala, Position.MapTheme zostáva nezmenená.')
       else
-        LogInfo('TryEnterBonusMap: MapTheme rozpoznaná ako ' + MapThemes[Position.MapTheme].Name + ' pre BM arénu.');
+        LogInfo('JoinBonusMap: MapTheme rozpoznaná ako ' + MapThemes[Position.MapTheme].Name + ' pre BM arénu.');
 
       Result := true;
       Exit;
     end
     else
-      LogWarn('TryEnterBonusMap: panel po pauze nevidno - vstup pravdepodobne prerušený. Skúšam ïalší slot.');
+      LogWarn('JoinBonusMap: panel po pauze nevidno - vstup pravdepodobne prerušený. Skúšam ïalší slot.');
   end;
 end;
 

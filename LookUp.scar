@@ -13,6 +13,8 @@ type
     Name: string;
     Bitmap: TSCARBitmap;
     Tolerance: integer;
+    UseDTM: boolean;
+    DTM: integer;
   end;
 
 const
@@ -39,10 +41,31 @@ begin
   Entries[EntryCount].Name := name;
   Entries[EntryCount].Bitmap := TSCARBitmap.Create(bitmapStr);
   Entries[EntryCount].Tolerance := tolerance;
+  Entries[EntryCount].UseDTM := false;
+end;
+
+// -----------------------------------------------------------------------------
+// Helper - pridá DTM (Delphi Template Match) do testovacieho zoznamu.
+// POZOR: FindDTM (na rozdiel od FindBitmapTolEx vyššie) nájde len JEDEN
+// výskyt naraz - viacnásobné zhody DTM na jednej obrazovke by potrebovali
+// samostatne overenú FindDTMs/FindDTMEx funkciu, ktorú sme zatia¾ netestovali.
+// -----------------------------------------------------------------------------
+procedure AddTestDTM(name: string; dtmStr: string);
+begin
+  if EntryCount >= MAX_ENTRIES then
+  begin
+    WriteLn('CHYBA: prekroèený MAX_ENTRIES limit!');
+    Exit;
+  end;
+
+  Inc(EntryCount);
+  Entries[EntryCount].Name := name;
+  Entries[EntryCount].UseDTM := true;
+  Entries[EntryCount].DTM := DTMFromString(dtmStr);
 end;
 
 // =============================================================================
-// ¡¡¡ TU PRIDÁVAJ BITMAPY NA TEST ¡¡¡
+// ¡¡¡ TU PRIDÁVAJ BITMAPY / DTM NA TEST ¡¡¡
 // =============================================================================
 procedure SetupBitmaps;
 begin
@@ -50,30 +73,20 @@ begin
 
   // AddTest('Nazov', 'base64string', tolerancia);
   // Príklad:
-  // AddTest('Shipwreck_1', 'deNp...', 20);   
+  // AddTest('Shipwreck_1', 'deNp...', 20);
+  //
+  // AddTestDTM('Nazov', 'dtmstring');
+  // Príklad:
+  // AddTestDTM('Elric_Fletcher_DTM', '78DA...');
             
   
                      
-  AddTest('1', 'deNrjZGBmWBVjCURFAbZ26goQBGQD0fLiyEoHd' +
-    'SAKVpds8TMEIiBDQYALiIAMiBRQcHuBJxABGRApBSkhAMdDFeM=',55);
+  AddTest('1', 'deNpjY2BjsBfjQkPOfAxwoMsFQsgiQLYYC0IEo' +
+    'gDCAIpDuEAGEGhxMsiwMbCyskJUAhkAlK0FzQ==',20);
     
-  AddTest('A', 'deNqTYGBjmH7ouVNNhXKSv0qyv3KyvxIYqaYE1' +
-    '6w5XLx4u1KSPxBF9U/v2HZZIclfMck/sLN3zrE3gV39mlmxhgVp4f3Tph58EtY' +
-    '/DWiOY3WFUiJIvWIySCUQQcwpWrwdqBeIIsDmQKXSwooWbwMa1br5XPfOG2Ur9' +
-    'vbuuhnaNzVvwQaIORBlimAHqKQE5y7YkD1vLdycnPkb5BL95RP9ZROBRkV4tba' +
-    'F9031bm3Xzo7v3XUrqGsCyOWJCKSY6K8Ac5tCsj/EHPkkf6AhcKSRFQNnuzY0z' +
-    'Dz60q6qHBgyiokoSAHCALtNAewGkJYEmCGZ0Y0bT6fOWhkxYUb8tAVtWy8WLNq' +
-    'qkBSoCHMGsjnySEgObg4YqaVHAQ0pX7Gvfv3JihX746bM08tNBioAAG7dpPg=',100); 
-    
-  AddTest('Shipwreck_A','deNrjYOBgmJgdAUd7u7KBaHppMhABGUCRVHcXS' +
-    'w1DCPLSMSzw9UIWASIgd++0aqB6CBuOgHpBhkyrRhaEiAPNAUqhiQMRVvUQ84F' +
-    'acIkDAHZWRGY=', 25);  
-  AddTest('Shipwreck_B','deNpjZ2BnCDI1gaAoR8uyxIyJbdPXLjsG4rq4J' +
-    'wdGQQQh4hARiCAEgQQD3L0cbYAoyNMSgpZOWwoRgQvmJcYCBS1NDIEiQPVALhx' +
-    'BlMEFIeoB1FEyXA==', 25); 
-  AddTest('Shipwreck_C','deNrjZGBncNdR7EmJOLa67f/zrSB0eAoELViwQ' +
-    'EdCIkhDEyILUgAWv7moGoiSbTSBUhBZEIr0gogDdQENhEhBZSO94LICHAImsnI' +
-    'Q5G6gs7U2uTHKBYiAuoBSijwgWQgJFITLAg0ECgIRUAsQSfBwQMSBCADkBEqL', 25);
+  //AddTestDTM('Elric_Fletcher_DTM', '78DA63D466606068674001738EBD01D38C503' + 
+  //     'EA3039068465533EBC84B54357D40A28580399140C216558D4140' + 
+  //     '148A1A0074320AE3');  
  
   
     
@@ -88,30 +101,47 @@ procedure RunTests;
 var
   i, j, totalFound: integer;
   points: TPointArray;
+  foundX, foundY: integer;
 begin
   for i := 1 to EntryCount do
   begin
-    WriteLn('--- Testujem: ' + Entries[i].Name + 
-            ' (tolerancia ' + IntToStr(Entries[i].Tolerance) + ') ---');
-    WriteLn('  Rozmery bitmapy: ' + IntToStr(Entries[i].Bitmap.Width) + 
-            ' x ' + IntToStr(Entries[i].Bitmap.Height));
-
-    if FindBitmapTolEx(points, Entries[i].Bitmap, 0, 0, 1920, 1080, Entries[i].Tolerance)then
+    if Entries[i].UseDTM then
     begin
-      totalFound := Length(points);
-      WriteLn('  NÁJDENÝCH VÝSKYTOV: ' + IntToStr(totalFound));
+      WriteLn('--- Testujem: ' + Entries[i].Name + ' (DTM) ---');
 
-      for j := 0 to totalFound - 1 do
+      if FindDTM(Entries[i].DTM, foundX, foundY, 0, 0, 1920, 1080) then
       begin
-        WriteLn('    [' + IntToStr(j+1) + '] x=' + IntToStr(points[j].x) + 
-                ', y=' + IntToStr(points[j].y));
-        MoveMouse(points[j].x, points[j].y);
+        WriteLn('  NÁJDENÉ na [' + IntToStr(foundX) + ',' + IntToStr(foundY) + '].');
+        MoveMouse(foundX, foundY);
         Wait(MOVE_PAUSE);
-      end;
+      end
+      else
+        WriteLn('  NENÁJDENÉ (DTM, 0 výskytov).');
     end
     else
     begin
-      WriteLn('  NENÁJDENÉ (0 výskytov).');
+      WriteLn('--- Testujem: ' + Entries[i].Name + 
+              ' (tolerancia ' + IntToStr(Entries[i].Tolerance) + ') ---');
+      WriteLn('  Rozmery bitmapy: ' + IntToStr(Entries[i].Bitmap.Width) + 
+              ' x ' + IntToStr(Entries[i].Bitmap.Height));
+
+      if FindBitmapTolEx(points, Entries[i].Bitmap, 0, 0, 1920, 1080, Entries[i].Tolerance)then
+      begin
+        totalFound := Length(points);
+        WriteLn('  NÁJDENÝCH VÝSKYTOV: ' + IntToStr(totalFound));
+
+        for j := 0 to totalFound - 1 do
+        begin
+          WriteLn('    [' + IntToStr(j+1) + '] x=' + IntToStr(points[j].x) + 
+                  ', y=' + IntToStr(points[j].y));
+          MoveMouse(points[j].x, points[j].y);
+          Wait(MOVE_PAUSE);
+        end;
+      end
+      else
+      begin
+        WriteLn('  NENÁJDENÉ (0 výskytov).');
+      end;
     end;
 
     WriteLn('');
@@ -122,7 +152,12 @@ procedure FreeBitmaps;
 var i: integer;
 begin
   for i := 1 to EntryCount do
-    Entries[i].Bitmap.Free;
+  begin
+    if Entries[i].UseDTM then
+      FreeDTM(Entries[i].DTM)
+    else
+      Entries[i].Bitmap.Free;
+  end;
 end;
 
 begin

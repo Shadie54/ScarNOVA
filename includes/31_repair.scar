@@ -60,7 +60,7 @@ begin
 
   if CanStartRepair then
   begin
-    PressVKey(Config.Keys.Repair);
+    Repair;
     RandomWait(50);
     LogInfo('Repair spustený (HP: ' + IntToStr(GetShipHpPercent) + '%)');
   end;
@@ -119,14 +119,14 @@ begin
   begin
     if foundStandard then
     begin
-      ClickAt(sx, sy);
+      Revive(sx, sy);
       LogInfo('Loï potopená - zvolená Standard Repairs (10%).');
       Result := true;
       Exit;
     end;
     if foundEmergency then
     begin
-      ClickAt(ex, ey);
+      Revive(ex, ey);
       LogWarn('Loï potopená - Standard nedostupný, fallback na Emergency Repairs (50%).');
       Result := true;
       Exit;
@@ -136,14 +136,14 @@ begin
   begin
     if foundEmergency then
     begin
-      ClickAt(ex, ey);
+      Revive(ex, ey);
       LogInfo('Loï potopená - zvolená Emergency Repairs (50%).');
       Result := true;
       Exit;
     end;
     if foundStandard then
     begin
-      ClickAt(sx, sy);
+      Revive(sx, sy);
       LogWarn('Loï potopená - Emergency nedostupný, fallback na Standard Repairs (10%).');
       Result := true;
       Exit;

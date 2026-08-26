@@ -43,10 +43,63 @@ begin
     candidateX := centerX + Round(dist * Cos(angleRad));
     candidateY := centerY + Round(dist * Sin(angleRad));
 
-    if IsWaterAtPoint(candidateX, candidateY, theme) then
+    if IsWaterAtPoint(candidateX, candidateY, theme) and not IsInPanelZone(candidateX, candidateY) then
     begin
       foundX := candidateX;
       foundY := candidateY;
+      Result := true;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Najde bod s vodou v elipsovom medzikruzi okolo stredu - minA/minB je
+// vnutorna elipsa (nebude sa hladat blizsie k stredu ako toto), maxA/maxB
+// vonkajsia elipsa (maximum). Nahodny uhol + nahodna "frakcia" polomeru,
+// FIND_WATER_IN_RING_ATTEMPTS pokusov. Kazdy kandidat sa orezava na
+// Position.SeaMap - mimo viditelneho vyrezu sa neda klikat. Pouziva
+// FindAttackPosition (30_combat.scar) namiesto stareho TryWaterPocket
+// (4 pevne vrecka vzdy v rovnakom poradi).
+// -----------------------------------------------------------------------------
+
+function FindWaterInRing(centerX, centerY, minA, minB, maxA, maxB: integer;
+                         theme: TMapTheme; var clickX, clickY: integer): boolean;
+var
+  attempts, angleDeg: integer;
+  angleRad, t, radiusA, radiusB: extended;
+  candidateX, candidateY: integer;
+begin
+  Result := false;
+
+  // OPRAVA (26.8.2026): povodna verzia pocitala jediny "frac" len z minA/maxA
+  // a pouzila ho na OBE osi - minB sa vobec nepouzival, takze vnutorna hranica
+  // na Y-osi nezodpovedala zadanemu minB (mohla vyjst mensia, nez sa cakalo).
+  // Teraz sa kazda os interpoluje nezavisle medzi svojim min a max, takze bod
+  // pri t=0 lezi presne na elipse (minA,minB) a pri t=1 presne na (maxA,maxB).
+  if (maxA <= minA) or (maxB <= minB) then Exit;
+
+  for attempts := 1 to FIND_WATER_IN_RING_ATTEMPTS do
+  begin
+    angleDeg := Random(360);
+    angleRad := angleDeg * PI / 180;
+    t := Random(1000) / 1000;
+
+    radiusA := minA + t * (maxA - minA);
+    radiusB := minB + t * (maxB - minB);
+
+    candidateX := centerX + Round(radiusA * Cos(angleRad));
+    candidateY := centerY + Round(radiusB * Sin(angleRad));
+
+    if candidateX < Position.SeaMap.x1 then candidateX := Position.SeaMap.x1;
+    if candidateX > Position.SeaMap.x2 then candidateX := Position.SeaMap.x2;
+    if candidateY < Position.SeaMap.y1 then candidateY := Position.SeaMap.y1;
+    if candidateY > Position.SeaMap.y2 then candidateY := Position.SeaMap.y2;
+
+    if IsWaterAtPoint(candidateX, candidateY, theme) and not IsInPanelZone(candidateX, candidateY) then
+    begin
+      clickX := candidateX;
+      clickY := candidateY;
       Result := true;
       Exit;
     end;
@@ -72,7 +125,7 @@ begin
     candidateY := Position.SeaMap.y1 + 100 + 
                   Random(Position.SeaMap.y2 - Position.SeaMap.y1 - 200);
 
-    if IsWaterAtPoint(candidateX, candidateY, theme) then
+    if IsWaterAtPoint(candidateX, candidateY, theme) and not IsInPanelZone(candidateX, candidateY) then
     begin
       foundX := candidateX;
       foundY := candidateY;

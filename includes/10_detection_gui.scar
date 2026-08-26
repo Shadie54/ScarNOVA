@@ -99,6 +99,41 @@ end;
 // ATTACK BUTTON - pozícia tlaèidla útoku
 // -----------------------------------------------------------------------------
 
+// -----------------------------------------------------------------------------
+// Vypocita Position.PanelExclusion (no-click zona) a Position.PanelToggleX/Y
+// (bod na kliknutie pre otvorenie/zatvorenie panelu so sipkami) z uz
+// zisteneho Position.AttackButtonAnchorX/Y, podla Config.Ship.PanelOrientation.
+// Offsety namerane priamo hracom (26.8.2026) pre oba layouty - pozri
+// PANEL_ZONE_*/PANEL_TOGGLE_* v 01_constants.scar.
+// -----------------------------------------------------------------------------
+
+procedure ComputePanelZone;
+var
+  ax, ay: integer;
+begin
+  ax := Position.AttackButtonAnchorX;
+  ay := Position.AttackButtonAnchorY;
+
+  if Config.Ship.PanelOrientation = poVertical then
+  begin
+    Position.PanelExclusion := MakeRect(ax + PANEL_ZONE_V_OFS_X1, ay + PANEL_ZONE_V_OFS_Y1,
+                                        ax + PANEL_ZONE_V_OFS_X2, ay + PANEL_ZONE_V_OFS_Y2);
+    Position.PanelToggleX := ax + PANEL_TOGGLE_V_OFS_X;
+    Position.PanelToggleY := ay + PANEL_TOGGLE_V_OFS_Y;
+  end
+  else
+  begin
+    Position.PanelExclusion := MakeRect(ax + PANEL_ZONE_H_OFS_X1, ay + PANEL_ZONE_H_OFS_Y1,
+                                        ax + PANEL_ZONE_H_OFS_X2, ay + PANEL_ZONE_H_OFS_Y2);
+    Position.PanelToggleX := ax + PANEL_TOGGLE_H_OFS_X;
+    Position.PanelToggleY := ay + PANEL_TOGGLE_H_OFS_Y;
+  end;
+
+  Position.PanelDetected := true;
+  LogInfo('ComputePanelZone: zona=' + RectToStr(Position.PanelExclusion) +
+          ', toggle=[' + IntToStr(Position.PanelToggleX) + ',' + IntToStr(Position.PanelToggleY) + ']');
+end;
+
 function DetectAttackButton: boolean;
 var x, y: integer;
 begin
@@ -110,6 +145,11 @@ begin
   begin
     Position.AttackButton := MakeRect(x - 12, y - 29, x + 28, y + 13);
     LogInfo('AttackButton auto-detected: ' + RectToStr(Position.AttackButton));
+
+    Position.AttackButtonAnchorX := x;
+    Position.AttackButtonAnchorY := y;
+    ComputePanelZone;
+
     Result := true;
     Exit;
   end;
@@ -118,12 +158,55 @@ begin
   begin
     Position.AttackButton := Config.Manual.AttackButton;
     LogInfo('AttackButton loaded from manual config: ' + RectToStr(Position.AttackButton));
+    Position.PanelDetected := false;
+    LogWarn('DetectAttackButton: manualne suradnice - panel exclusion zona a reopen NEBUDU fungovat (chyba presny anchor bod).');
     Result := true;
     Exit;
   end;
 
   LogError('AttackButton not found! Uisti sa, že Attack tlaèidlo je vidite¾né,');
   LogError('alebo vyplò Config.Manual.AttackButton.');
+end;
+
+// -----------------------------------------------------------------------------
+// Klikne na ulozeny bod prepinania panelu (Position.PanelToggleX/Y), aby sa
+// znovu otvoril skryty ability/quickbelt panel (obsahuje aj Attack tlacidlo).
+// -----------------------------------------------------------------------------
+
+procedure TryReopenPanel;
+begin
+  if not Position.PanelDetected then
+  begin
+    LogWarn('TryReopenPanel: panel zona nie je znama (manualne suradnice?) - nemozem obnovit.');
+    Exit;
+  end;
+
+  LogWarn('TryReopenPanel: klikam na sipky panelu [' + IntToStr(Position.PanelToggleX) +
+          ',' + IntToStr(Position.PanelToggleY) + '].');
+  ClickAt(Position.PanelToggleX, Position.PanelToggleY);
+  RandomWait(Config.Timing.RandomWait);
+  Wait(300);
+end;
+
+// -----------------------------------------------------------------------------
+// Periodicka kontrola (vola sa z MainTick) - ak Attack tlacidlo uplne zmizlo
+// (nie len "nie je visible", ale fyzicky nenajdene v ziadnom stave), panel je
+// pravdepodobne skryty nechcenym klikom - skusi sa ho znovu otvorit.
+// -----------------------------------------------------------------------------
+
+procedure EnsureAttackPanelOpen;
+var x, y: integer;
+begin
+  if not Position.PanelDetected then Exit;
+
+  if FindBitmapTol(x, y, Bmp_AttackButton_Default, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_AttackButton_Visible, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_AttackCooldown, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+    Exit;
+
+  LogWarn('EnsureAttackPanelOpen: Attack tlacidlo NENAJDENE v ziadnom stave - panel je ' +
+          'pravdepodobne skryty, skusam znovuotvorit.');
+  TryReopenPanel;
 end;
 
 // -----------------------------------------------------------------------------
@@ -170,6 +253,7 @@ begin
     Position.HpBar.y  := y - 1;
     Position.HpBar.ColorNormal := 1531413;
     Position.HpBar.ColorCritical := 1704091;
+    Position.HpBar.Detected := true;
     LogInfo('HpBar auto-detected: x1=' + IntToStr(Position.HpBar.x1) +
             ', x2=' + IntToStr(Position.HpBar.x2) +
             ', y=' + IntToStr(Position.HpBar.y));
@@ -177,6 +261,7 @@ begin
     Exit;
   end;
 
+  Position.HpBar.Detected := false;
   LogError('HpBar not found! Uisti sa, že si PLNE opravený a HP bar je vidite¾ný.');
 end;
 
@@ -196,6 +281,7 @@ begin
     Position.VoodooBar.y  := y - 1;
     Position.VoodooBar.ColorNormal := 11731060;
     Position.VoodooBar.ColorCritical := 11731060;
+    Position.VoodooBar.Detected := true;
     LogInfo('VoodooBar auto-detected: x1=' + IntToStr(Position.VoodooBar.x1) +
             ', x2=' + IntToStr(Position.VoodooBar.x2) +
             ', y=' + IntToStr(Position.VoodooBar.y));
@@ -203,6 +289,7 @@ begin
     Exit;
   end;
 
+  Position.VoodooBar.Detected := false;
   LogWarn('VoodooBar not found! (Nekritické - voodoo je volite¾ná funkcia.)');
   Result := true;
 end;

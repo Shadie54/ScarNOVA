@@ -197,7 +197,7 @@ end;
 function IsTalentReady: boolean;
 var x, y: integer;
 begin
-  Result := FindBitmapTol(x, y, Bmp_TalentIcon_Ready, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
+  Result := FindBitmapTol(x, y, Bmp_ElDorado_Ready, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
 end;
 
 // -----------------------------------------------------------------------------
@@ -207,7 +207,7 @@ end;
 function IsCountdownVisible: boolean;
 var x, y: integer;
 begin
-  Result := FindBitmapTol(x, y, Bmp_ChestMapCountdown, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
+  Result := FindBitmapTol(x, y, Bmp_TravelPanel, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
 end;
 
 // -----------------------------------------------------------------------------
@@ -217,7 +217,7 @@ end;
 function IsOnChestMap: boolean;
 var x, y: integer;
 begin
-  Result := FindBitmapTol(x, y, Bmp_ChestMapLeaveButton, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
+  Result := FindBitmapTol(x, y, Bmp_TravelPanel, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20);
 end;
 
 // -----------------------------------------------------------------------------
@@ -242,7 +242,7 @@ begin
 
   LogInfo('TryEnterChestMap: talent pripravený, klikám na ikonku...');
 
-  if not FindBitmapTol(x, y, Bmp_TalentIcon_Ready, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  if not FindBitmapTol(x, y, Bmp_ElDorado_Ready, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
     Exit;
 
   ClickAt(x, y);

@@ -23,6 +23,8 @@
 
 // -----------------------------------------------------------------------------
 // Skús nájs bod s vodou v malej oblasti (8 pokusov, náhodné vzorkovanie).
+// FALLBACK pre FindAttackPosition, ak FindWaterInRing (20_movement.scar)
+// zlyhá (napr. ve¾mi èlenité pobrežie) - primárne sa už nepoužíva priamo.
 // -----------------------------------------------------------------------------
 
 function TryWaterPocket(x1, y1, x2, y2: integer; theme: TMapTheme;
@@ -132,15 +134,20 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
-// Nájde bod s vodou v jednom zo 4 malých "vreckových" priestorov tesne pri
-// cieli (hore-¾avo, hore-vpravo, dole-¾avo, dole-vpravo).
+// Nájde bod s vodou v okolí cie¾a cez FindWaterInRing (elipsovité medzikružie,
+// náhodný uhol/vzdialenos) - blízky rozsah (Board=true) alebo ïaleký rozsah
+// (Board=false, dopoèítaný z Config.Ship dostrelu). Pri zlyhaní FindWaterInRing
+// fallback na pôvodný spôsob so 4 pevnými vreckami (TryWaterPocket).
 // -----------------------------------------------------------------------------
 
 function FindAttackPosition(targetType: TTargetType; targetX, targetY: integer;
-                            var clickX, clickY: integer): boolean;
+                            variantName: string; var clickX, clickY: integer): boolean;
 var
   theme: TMapTheme;
   innerX, offsetX, innerY, offsetY: integer;
+  farA, farB: integer;
+  loadout: TTargetLoadout;
+  hasLoadout, allowBoard: boolean;
 begin
   theme := MapThemes[Position.MapTheme];
   Result := false;
@@ -159,6 +166,44 @@ begin
     innerY := CANNON_POCKET_INNER_Y;
     offsetY := CANNON_POCKET_OFFSET_Y;
   end;
+
+  // AllowBoard rozhoduje blizky (Board=true, hodnoty vyssie) vs daleky
+  // (Board=false, dopocitane z Config.Ship dostrelu) rozsah - ak sa loadout
+  // pre tento variant nenajde, bezpecny default je blizky rozsah.
+  hasLoadout := FindTargetLoadout(variantName, loadout);
+  allowBoard := (not hasLoadout) or loadout.AllowBoard;
+
+  if not allowBoard then
+  begin
+    if targetType = ttShipwreck then
+    begin
+      farA := Round(Config.Ship.HarpoonRangeTiles * PX_PER_TILE_X * FAR_RANGE_SAFETY_FACTOR);
+      farB := Round(Config.Ship.HarpoonRangeTiles * PX_PER_TILE_Y * FAR_RANGE_SAFETY_FACTOR);
+    end
+    else
+    begin
+      farA := Round(Config.Ship.CannonRangeTiles * PX_PER_TILE_X * FAR_RANGE_SAFETY_FACTOR);
+      farB := Round(Config.Ship.CannonRangeTiles * PX_PER_TILE_Y * FAR_RANGE_SAFETY_FACTOR);
+    end;
+
+    if (farA > offsetX) and (farB > offsetY) then
+    begin
+      offsetX := farA;
+      offsetY := farB;
+    end
+    else
+      LogWarn('FindAttackPosition: Config.Ship dostrel je prilis maly/nevyplneny - ' +
+              'pouzivam blizky rozsah (Board=false ignorovane pre tento ciel).');
+  end;
+
+  if FindWaterInRing(targetX, targetY, innerX, innerY, offsetX, offsetY,
+                     theme, clickX, clickY) then
+  begin
+    Result := true;
+    Exit;
+  end;
+
+  LogWarn('FindAttackPosition: FindWaterInRing nenasiel vodu, skusam fallback (4 vrecka).');
 
   // Hore-v¾avo
   if TryWaterPocket(targetX - offsetX, targetY - offsetY,
@@ -263,6 +308,99 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
+// Je dany QB slot (1-10) "off cooldown" - t.j. mozno ho znova pouzit?
+// CooldownMs = -1 znamena overene ze naozaj ziadny cooldown (napr. Fortune
+// Cookie) - vzdy true. CooldownMs = 0 znamena neoverene - pouzije sa
+// ITEM_UNKNOWN_COOLDOWN_MS ako bezpecnostny fallback (nespamovat kazdych
+// 200ms neoverene itemy). Prazdny slot / neznamy identifikator = false.
+// -----------------------------------------------------------------------------
+
+function IsItemOffCooldown(slotIdx: integer): boolean;
+var
+  itemIdx, cooldownMs: integer;
+begin
+  Result := false;
+  itemIdx := FindQuickbeltItemIndex(Config.QB.Slots[slotIdx].ItemIdentifier);
+  if itemIdx = 0 then
+    Exit;
+
+  cooldownMs := QuickbeltItems[itemIdx].CooldownMs;
+  if cooldownMs = -1 then
+    cooldownMs := 0
+  else if cooldownMs <= 0 then
+    cooldownMs := ITEM_UNKNOWN_COOLDOWN_MS;
+
+  Result := (GetSystemTime - ItemLastUsedTick[slotIdx]) >= cooldownMs;
+end;
+
+// -----------------------------------------------------------------------------
+// Prejde vsetky QB sloty dostupne pre dany variant (ItemSlots z
+// TTargetLoadout, uz projektovane do ItemSlotVariant* v
+// ApplyTargetLoadoutsToRuntime) a pouzije kazdy, ktory je "item" kategoria,
+// nie je vylucena z auto-use (AutoUseInCombat), a je bud ON/OFF toggle
+// (stlac len raz za suboj - toggleUsed) alebo je off cooldown (stlac a
+// zapis cas pouzitia). Vracia true, ak sa pouzil aspon jeden item.
+// -----------------------------------------------------------------------------
+
+function TryUseCombatItems(variantName: string; var toggleUsed: TQBSlotFlags): boolean;
+var
+  slotIdx, itemIdx, vkKey: integer;
+begin
+  Result := false;
+
+  for slotIdx := 1 to 10 do
+  begin
+    if not IsItemSlotEnabledForVariant(variantName, slotIdx) then
+      Continue;
+
+    if not IsQBItemCategory(Config.QB.Slots[slotIdx].Category) then
+      Continue;
+
+    if Config.QB.Slots[slotIdx].ItemIdentifier = '' then
+      Continue;
+
+    itemIdx := FindQuickbeltItemIndex(Config.QB.Slots[slotIdx].ItemIdentifier);
+    if itemIdx = 0 then
+      Continue;
+
+    if not QuickbeltItems[itemIdx].AutoUseInCombat then
+      Continue;
+
+    if slotIdx = 10 then
+      vkKey := VK_KEY_0
+    else
+      vkKey := VK_KEY_0 + slotIdx;
+
+    if QuickbeltItems[itemIdx].IsToggle then
+    begin
+      if not toggleUsed[slotIdx] then
+      begin
+        ActivateItem(vkKey);
+        LastCombatActionTime := GetSystemTime;
+        toggleUsed[slotIdx] := true;
+        RandomWait(Config.Timing.RandomWait);
+        LogInfo('TryUseCombatItems: zapnuty ON/OFF item "' + QuickbeltItems[itemIdx].Name +
+                '" (slot ' + IntToStr(slotIdx) + ').');
+        Result := true;
+      end;
+    end
+    else
+    begin
+      if IsItemOffCooldown(slotIdx) then
+      begin
+        ActivateItem(vkKey);
+        LastCombatActionTime := GetSystemTime;
+        ItemLastUsedTick[slotIdx] := GetSystemTime;
+        RandomWait(Config.Timing.RandomWait);
+        LogInfo('TryUseCombatItems: pouzity item "' + QuickbeltItems[itemIdx].Name +
+                '" (slot ' + IntToStr(slotIdx) + ').');
+        Result := true;
+      end;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
 // Aktívne overí, èi je cie¾ stále nažive a v dosahu, prerušením stre¾by (E)
 // a kontrolou AttackButton. Ak áno, stre¾ba sa OKAMŽITE obnoví (F).
 // Vracia false, ak cie¾ znièený/mimo dosah.
@@ -305,9 +443,10 @@ end;
 // -----------------------------------------------------------------------------
 
 function WaitForTargetDestroyed(var boardingUsed: boolean; isMobile: boolean;
+                                useBastion: boolean; variantName: string;
                                 targetType: TTargetType): boolean;
 var
-  elapsedSinceCheck, ignoreFlashUntil, currentElapsed: integer;
+  elapsedSinceCheck, ignoreFlashUntil, boardingVerifyUntil, currentElapsed: integer;
   elapsedSinceVoodooCheck: integer;
   initialVoodoo, currentVoodoo: integer;
   elapsedSinceMobileCheck: integer;
@@ -321,9 +460,13 @@ var
   emergencyNudgeX, emergencyNudgeY: integer;
   shipCenterX, shipCenterY: integer;
   loopStart, realDelta: integer;
+  bastionCheckX, bastionCheckY: integer;
+  toggleUsed: TQBSlotFlags;
+  itemToggleInitIdx: integer;
 begin
   elapsedSinceCheck := 0;
   ignoreFlashUntil := 0;
+  boardingVerifyUntil := 0;
   currentElapsed := 0;
   elapsedSinceVoodooCheck := 0;
   elapsedSinceMobileCheck := 0;
@@ -333,6 +476,9 @@ begin
   sameDirCount := 0;
   lastGoodDirX := 0;
   lastGoodDirY := 0;
+
+  for itemToggleInitIdx := 1 to 10 do
+    toggleUsed[itemToggleInitIdx] := false;
 
   repeat
     loopStart := GetSystemTime;
@@ -347,25 +493,58 @@ begin
 
     IslandCheck;
     HandleRepair;
+    CheckAndClosePopups;
 
     if not boardingUsed then
     begin
       if IsBoardingAvailable then
       begin
-        PressVKey(Config.Keys.Boarding);
+        BoardShip;
         boardingUsed := true;
         LogInfo('WaitForTargetDestroyed: prepadnutie vykonané!');
         ignoreFlashUntil := currentElapsed + BOARDING_FLASH_IGNORE_MS;
+        boardingVerifyUntil := currentElapsed + BOARDING_FLASH_IGNORE_MS + BOARDING_VERIFY_WINDOW_MS;
       end;
     end;
+
+    if useBastion and IsAbilityReady('Bastion_ability') then
+    begin
+      // Sentinel pomocnik sa spawnuje pri lodi a pomaha len ak lod zostane v
+      // jeho okoli (zeleny kruh) - aktivacia POCAS pohybu/usadzovania by
+      // talent znehodnotila (lod by mohla z kruhu hned vyjst). Preto sa
+      // aktivuje az ked je lod PRAVE TERAZ preukazatelne stacionarna; ak nie,
+      // nabitie sa nestrati a skusi sa znova o cyklus neskor.
+      if IsShipStationaryQuick(bastionCheckX, bastionCheckY) then
+        TryUseAbility('Bastion_ability');
+    end;
+
+    TryUseCombatItems(variantName, toggleUsed);
 
     if currentElapsed >= ignoreFlashUntil then
     begin
       if IsAttackButtonVisible then
       begin
-        LogInfo('WaitForTargetDestroyed: PRIMÁRNY signál - prebliknutie zachytené!');
-        Result := true;
-        Exit;
+        if currentElapsed < boardingVerifyUntil then
+        begin
+          LogWarn('WaitForTargetDestroyed: prebliknutie krátko po prepade - overujem cez E-check ' +
+                  '(možný predåžený flash z animácie prepadu).');
+          if not CheckAndContinueAttack then
+          begin
+            LogInfo('WaitForTargetDestroyed: E-check potvrdil znièenie cie¾a po prepade.');
+            Result := true;
+            Exit;
+          end;
+          LogInfo('WaitForTargetDestroyed: E-check potvrdil, že cie¾ ešte žije ' +
+                  '(falošné prebliknutie po prepade) - pokraèujem v súboji.');
+          elapsedSinceCheck := 0;
+          initialVoodoo := GetVoodooPercent;
+        end
+        else
+        begin
+          LogInfo('WaitForTargetDestroyed: PRIMÁRNY signál - prebliknutie zachytené!');
+          Result := true;
+          Exit;
+        end;
       end;
     end;
 
@@ -568,12 +747,17 @@ var
   i: integer;
   retryX, retryY: integer;
   isMobile, retryMobile: boolean;
+  useBastion, retryBastion: boolean;
+  variantName, retryVariantName: string;
   ammoKey, retryAmmo: integer;
+  moveStartTime, retryStartTime, diagDist: integer;
+  diagLoadout: TTargetLoadout;
+  diagHasLoadout, diagAllowBoard: boolean;
 begin
   Result := false;
   boardingUsed := false;
 
-  if not FindTarget(targetType, targetX, targetY, isMobile, ammoKey) then
+  if not FindTarget(targetType, targetX, targetY, isMobile, useBastion, variantName, ammoKey) then
     Exit;   
     
   if Config.Repair.FullBeforeAttack and (GetShipHpPercent < 100) then
@@ -611,13 +795,21 @@ begin
   end
   else
   begin
-    if not FindAttackPosition(targetType, targetX, targetY, attackX, attackY) then
+    if not FindAttackPosition(targetType, targetX, targetY, variantName, attackX, attackY) then
     begin
-      LogWarn('EngageTarget: nenašiel vodu v žiadnom zo 4 vreciek.');
+      LogWarn('EngageTarget: nenašiel útoènú pozíciu (ring aj fallback zlyhali).');
       Center;
       Exit;
     end;
   end;
+
+  diagHasLoadout := FindTargetLoadout(variantName, diagLoadout);
+  diagAllowBoard := (not diagHasLoadout) or diagLoadout.AllowBoard;
+  diagDist := Round(Sqrt(Sqr(attackX - targetX) + Sqr(attackY - targetY)));
+  LogInfo('EngageTarget: [DIAG] MoveToPoint na [' + IntToStr(attackX) + ',' + IntToStr(attackY) +
+          '], vzdialenost od ciela=' + IntToStr(diagDist) + 'px, AllowBoard=' + IntToStr(Ord(diagAllowBoard)) +
+          ', mobilny=' + IntToStr(Ord(isMobile)) + '.');
+  moveStartTime := GetSystemTime;
 
   MoveToPoint(attackX, attackY);
 
@@ -638,6 +830,7 @@ begin
     if IsAttackButtonVisible then
     begin
       attackReady := true;
+      LogInfo('EngageTarget: [DIAG] Attack tlacidlo najdene po ' + IntToStr(GetSystemTime - moveStartTime) + 'ms (' + IntToStr(i) + '. pokus, bez re-clicku).');
       Break;
     end;
   end;
@@ -645,8 +838,10 @@ begin
   if not attackReady then
   begin
     LogWarn('EngageTarget: Attack tlaèidlo nevidno, skúšam re-click cie¾a (loï stojí).');
+    LogInfo('EngageTarget: [DIAG] cakanie pred re-click=' + IntToStr(GetSystemTime - moveStartTime) + 'ms.');
+    retryStartTime := GetSystemTime;
 
-    if FindTarget(targetType, retryX, retryY, retryMobile, retryAmmo) then
+    if FindTarget(targetType, retryX, retryY, retryMobile, retryBastion, retryVariantName, retryAmmo) then
     begin
       ClickAt(retryX, retryY);
       RandomWait(Config.Timing.RandomWait);
@@ -659,6 +854,7 @@ begin
         if IsAttackButtonVisible then
         begin
           attackReady := true;
+          LogInfo('EngageTarget: [DIAG] Attack tlacidlo najdene po re-clicku, +' + IntToStr(GetSystemTime - retryStartTime) + 'ms (celkovo ' + IntToStr(GetSystemTime - moveStartTime) + 'ms, ' + IntToStr(i) + '. pokus).');
           Break;
         end;
       end;
@@ -670,6 +866,7 @@ begin
   if not attackReady then
   begin
     LogWarn('EngageTarget: Attack tlaèidlo nevidno ani po re-clicku - cie¾ mimo dostrelu.');
+    LogInfo('EngageTarget: [DIAG] celkovy cas cakania=' + IntToStr(GetSystemTime - moveStartTime) + 'ms.');
     Center;
     Exit;
   end;
@@ -678,7 +875,7 @@ begin
   Wait(300);
 
   LogInfo('EngageTarget: stre¾ba spustená, èakám na znièenie cie¾a...');
-  WaitForTargetDestroyed(boardingUsed, isMobile, targetType);
+  WaitForTargetDestroyed(boardingUsed, isMobile, useBastion, variantName, targetType);
   LogInfo('EngageTarget: cie¾ znièený!');
 
   Center;
