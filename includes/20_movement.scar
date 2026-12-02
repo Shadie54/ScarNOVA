@@ -207,6 +207,55 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
+// Klikne na minimape TESNE PRI JEJ OKRAJI (odsadene od rohu) - nie do
+// nahodneho kvadrantu ako MMMove, ale cielene, aby sa vyrez hlavnej mapy
+// posunul k okraju CELEJ mapy (nie len k okraju aktualne viditelnej oblasti).
+// Vracia zvolenu stranu (1=hore,2=dole,3=lavo,4=vpravo) - pouziva ju EdgeRun
+// na nasledny krok (klik na zodpovedajuci okraj noveho vyrezu).
+// -----------------------------------------------------------------------------
+
+function MMEdgeMove: integer;
+var
+  side: integer;
+  mmWidth, mmHeight: integer;
+  mx, my: integer;
+begin
+  side := 1 + Random(4);  // 1=hore,2=dole,3=lavo,4=vpravo
+
+  mmWidth := Position.MiniMap.x2 - Position.MiniMap.x1;
+  mmHeight := Position.MiniMap.y2 - Position.MiniMap.y1;
+
+  case side of
+    1: begin  // horny okraj minimapy
+         mx := Position.MiniMap.x1 + EDGE_RUN_MM_CORNER_MARGIN +
+              Random(mmWidth - 2 * EDGE_RUN_MM_CORNER_MARGIN);
+         my := Position.MiniMap.y1 + EDGE_RUN_MM_EDGE_OFFSET;
+       end;
+    2: begin  // dolny okraj minimapy
+         mx := Position.MiniMap.x1 + EDGE_RUN_MM_CORNER_MARGIN +
+              Random(mmWidth - 2 * EDGE_RUN_MM_CORNER_MARGIN);
+         my := Position.MiniMap.y2 - EDGE_RUN_MM_EDGE_OFFSET;
+       end;
+    3: begin  // lavy okraj minimapy
+         mx := Position.MiniMap.x1 + EDGE_RUN_MM_EDGE_OFFSET;
+         my := Position.MiniMap.y1 + EDGE_RUN_MM_CORNER_MARGIN +
+              Random(mmHeight - 2 * EDGE_RUN_MM_CORNER_MARGIN);
+       end;
+    4: begin  // pravy okraj minimapy
+         mx := Position.MiniMap.x2 - EDGE_RUN_MM_EDGE_OFFSET;
+         my := Position.MiniMap.y1 + EDGE_RUN_MM_CORNER_MARGIN +
+              Random(mmHeight - 2 * EDGE_RUN_MM_CORNER_MARGIN);
+       end;
+  end;
+
+  ClickAt(mx, my);
+  RandomWait(50);
+
+  LogInfo('MMEdgeMove: strana ' + IntToStr(side) + ', klik [' + IntToStr(mx) + ',' + IntToStr(my) + ']');
+  Result := side;
+end;
+
+// -----------------------------------------------------------------------------
 // Vycentruje kameru a aktivuje sledovanie lode.
 // -----------------------------------------------------------------------------
 
@@ -251,6 +300,93 @@ end;
 // -----------------------------------------------------------------------------
 // Ve¾ký skok naprieè mapou - presunie výrez cez minimapu, potom pošle loï
 // do stredu tejto novej oblasti (Drive), a znova aktivuje sledovanie kamerou.
+// -----------------------------------------------------------------------------
+// Najde bod s vodou PRI OKRAJI aktualne viditelneho vyrezu (Position.SeaMap),
+// na zadanej strane (1=hore,2=dole,3=lavo,4=vpravo - rovnake cislovanie ako
+// MMEdgeMove), odsadene od rohu vyrezu (EDGE_RUN_VP_CORNER_MARGIN), aby to
+// nebolo vzdy presne roh (privelmi predvidatelne).
+// -----------------------------------------------------------------------------
+
+function FindWaterAtViewportEdge(side: integer; var foundX, foundY: integer): boolean;
+var
+  attempts, candidateX, candidateY: integer;
+  theme: TMapTheme;
+begin
+  Result := false;
+  theme := MapThemes[Position.MapTheme];
+
+  for attempts := 1 to 10 do
+  begin
+    case side of
+      1: begin  // horny okraj vyrezu
+           candidateX := Position.SeaMap.x1 + EDGE_RUN_VP_CORNER_MARGIN +
+                        Random(Position.SeaMap.x2 - Position.SeaMap.x1 - 2 * EDGE_RUN_VP_CORNER_MARGIN);
+           candidateY := Position.SeaMap.y1 + EDGE_RUN_VP_EDGE_OFFSET;
+         end;
+      2: begin  // dolny okraj vyrezu
+           candidateX := Position.SeaMap.x1 + EDGE_RUN_VP_CORNER_MARGIN +
+                        Random(Position.SeaMap.x2 - Position.SeaMap.x1 - 2 * EDGE_RUN_VP_CORNER_MARGIN);
+           candidateY := Position.SeaMap.y2 - EDGE_RUN_VP_EDGE_OFFSET;
+         end;
+      3: begin  // lavy okraj vyrezu
+           candidateX := Position.SeaMap.x1 + EDGE_RUN_VP_EDGE_OFFSET;
+           candidateY := Position.SeaMap.y1 + EDGE_RUN_VP_CORNER_MARGIN +
+                        Random(Position.SeaMap.y2 - Position.SeaMap.y1 - 2 * EDGE_RUN_VP_CORNER_MARGIN);
+         end;
+      4: begin  // pravy okraj vyrezu
+           candidateX := Position.SeaMap.x2 - EDGE_RUN_VP_EDGE_OFFSET;
+           candidateY := Position.SeaMap.y1 + EDGE_RUN_VP_CORNER_MARGIN +
+                        Random(Position.SeaMap.y2 - Position.SeaMap.y1 - 2 * EDGE_RUN_VP_CORNER_MARGIN);
+         end;
+    end;
+
+    if IsWaterAtPoint(candidateX, candidateY, theme) and not IsInPanelZone(candidateX, candidateY) then
+    begin
+      foundX := candidateX;
+      foundY := candidateY;
+      Result := true;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Alternativa k LongRangeTravel - namiesto nahodneho kvadrantu (MMMove) skoci
+// cielene k okraju CELEJ mapy (MMEdgeMove), potom klika na vodu pri
+// zodpovedajucom okraji noveho vyrezu (rovnaka strana), aby lod pokracovala
+// dalej tym istym smerom. Pouziva sa v HandleForceRepair (31_repair.scar)
+// ako nahodna druha moznost k LongRangeTravel - menej "napadny" (nie rohovy)
+// unikovy vysledok ako plne nahodny MMMove.
+// -----------------------------------------------------------------------------
+
+procedure EdgeRun;
+var
+  side, xx, yy, backupX, backupY: integer;
+  theme: TMapTheme;
+begin
+  side := MMEdgeMove;
+  Wait(200);
+
+  theme := MapThemes[Position.MapTheme];
+
+  if FindWaterAtViewportEdge(side, xx, yy) then
+  begin
+    ClickAt(xx, yy);
+    RandomWait(Config.Timing.RandomWait);
+
+    if FindWaterNear(xx, yy, 50, theme, backupX, backupY) then
+    begin
+      ClickAt(backupX, backupY);
+      RandomWait(Config.Timing.RandomWait);
+    end;
+  end
+  else
+    LogWarn('EdgeRun: nenasiel vodu pri okraji vyrezu (strana ' + IntToStr(side) + ').');
+
+  Wait(200);
+  Center;
+end;
+
 // -----------------------------------------------------------------------------
 
 procedure LongRangeTravel;

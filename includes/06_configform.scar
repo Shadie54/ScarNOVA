@@ -25,8 +25,17 @@ type
     CmbVariants: TComboBox;
     CmbEvent: TComboBox;
     LblEvent: TLabel;
+    CmbArea: TComboBox;      // NOVE - filter podla mapovej oblasti (AreaName), nezavisly od Event
+    LblArea: TLabel;
     EdtSearch: TEdit;
     CmbAmmoTop: TComboBox;               // municia - predvyplnenie pre nove NPC
+    // Parobne pole k CmbAmmoTop.Items - AmmoIdentifiers[j] je stabilny Identifier
+    // municie zobrazenej na pozicii j (1-based). AmmoRealCount = pocet skutocnych
+    // municnych poloziek (0 ak CmbAmmoTop zobrazuje len "-- Ziadna municia --"
+    // placeholder) - NEPOUZIVAT CmbAmmoTop.Items.Count priamo pre identifikaciu,
+    // ten zapocitava aj placeholder (zmena 29.8.2026, identita namiesto pozicie).
+    AmmoIdentifiers: array[1..10] of string;
+    AmmoRealCount: integer;
     ChkItemTop: TLoadoutItemChecks;       // itemy z Quickbeltu - predvyplnenie (pool, indexovany QB slotom)
     BtnAdd: TButton;
     LblStatus: TLabel;
@@ -58,6 +67,7 @@ type
     MasterNames: array[1..MAX_TARGET_BITMAPS] of string;
     MasterLabels: array[1..MAX_TARGET_BITMAPS] of string;
     MasterEvents: array[1..MAX_TARGET_BITMAPS] of string;
+    MasterAreas: array[1..MAX_TARGET_BITMAPS] of string;
     MasterCount: integer;
   end;
   
@@ -77,6 +87,33 @@ type
     ItemCount: integer;
 
     MasterNames: array[1..15] of string;
+    MasterCount: integer;
+  end;
+
+  TItemTaskListUI = record
+    Tab: TTabSheet;
+    ScrollBox: TScrollBox;
+    CmbItem: TComboBox;
+    ChkHPNew: TCheckBox;
+    EdtHPNew: TEdit;
+    ChkVPNew: TCheckBox;
+    EdtVPNew: TEdit;
+    BtnAdd: TButton;
+    LblStatus: TLabel;
+
+    LblItems: array[1..MAX_ITEM_TASKS] of TLabel;
+    ChkHP: array[1..MAX_ITEM_TASKS] of TCheckBox;
+    EdtHP: array[1..MAX_ITEM_TASKS] of TEdit;
+    ChkVP: array[1..MAX_ITEM_TASKS] of TCheckBox;
+    EdtVP: array[1..MAX_ITEM_TASKS] of TEdit;
+    ChkEnabled: array[1..MAX_ITEM_TASKS] of TCheckBox;
+    BtnRemove: array[1..MAX_ITEM_TASKS] of TButton;
+    ItemIdentifiers: array[1..MAX_ITEM_TASKS] of string;
+    ItemNames: array[1..MAX_ITEM_TASKS] of string;
+    ItemCount: integer;
+
+    MasterNames: array[1..10] of string;
+    MasterIdentifiers: array[1..10] of string;
     MasterCount: integer;
   end;  
   
@@ -108,6 +145,9 @@ type
     lblMapTheme: TLabel;
     cmbMapTheme: TComboBox;
     chkAvoidIslands: TCheckBox;
+    lblZoom: TLabel;
+    tbZoomLevel: TTrackBar;
+    lblZoomVal: TLabel;
 
     // Hlavné: oprava
     gbRepair: TGroupBox;
@@ -159,6 +199,10 @@ type
 
     // BM
     BMList: TBonusMapListUI;
+
+    // Ulohy (podmienky pre auto-use itemov)
+    TabTasks: TTabSheet;
+    TaskList: TItemTaskListUI;
   end;
 
 const
@@ -210,7 +254,7 @@ begin
   case cat of
     hcNPC:      Result := (tt = ttNPC);
     hcMonsters: Result := (tt = ttShipwreck);
-    hcLoot:     Result := (tt = ttChest) or (tt = ttGlitzy);
+    hcLoot:     Result := (tt = ttChest) or (tt = ttGlitzy) or (tt = ttCollectible);
   else
     Result := false;
   end;
@@ -787,6 +831,7 @@ begin
       list.MasterNames[list.MasterCount] := vName;
       list.MasterLabels[list.MasterCount] := VariantNameToLabel(vName);
       list.MasterEvents[list.MasterCount] := TargetBitmaps[i].EventName;
+      list.MasterAreas[list.MasterCount] := TargetBitmaps[i].AreaName;
     end;
   end;
 
@@ -802,6 +847,7 @@ var
 begin
   list.CmbEvent.Items.Clear;
   list.CmbEvent.Items.Add('Vsetky');
+  list.CmbEvent.Items.Add('Ziadne');
 
   for i := 1 to list.MasterCount do
   begin
@@ -826,20 +872,52 @@ begin
   list.CmbEvent.ItemIndex := 0;
 end;
 
+// -----------------------------------------------------------------------------
+// Ako DynListBuildEventCombo, len pre AreaName (mapova oblast) namiesto
+// EventName - nezavisly, paralelny filter (pozri AreaName v 00_types.scar).
+// -----------------------------------------------------------------------------
+procedure DynListBuildAreaCombo(var list: TDynList);
+var
+  i, j: integer;
+  areaName: string;
+  isDup: boolean;
+begin
+  list.CmbArea.Items.Clear;
+  list.CmbArea.Items.Add('Vsetky');
+  list.CmbArea.Items.Add('Ziadne');
+
+  for i := 1 to list.MasterCount do
+  begin
+    areaName := list.MasterAreas[i];
+    if areaName = '' then
+      Continue;
+
+    isDup := false;
+    for j := 0 to list.CmbArea.Items.Count - 1 do
+    begin
+      if list.CmbArea.Items[j] = areaName then
+      begin
+        isDup := true;
+        Break;
+      end;
+    end;
+
+    if not isDup then
+      list.CmbArea.Items.Add(areaName);
+  end;
+
+  list.CmbArea.ItemIndex := 0;
+end;
+
 procedure DynListFilterCombo(var list: TDynList);
 var
   i: integer;
   filter, lowerFilter, lowerLabel: string;
-  eventFilter: string;
   eventMatches: boolean;
+  areaMatches: boolean;
 begin
   filter := list.EdtSearch.Text;
   lowerFilter := Lowercase(filter);
-
-  if list.CmbEvent.ItemIndex > 0 then
-    eventFilter := list.CmbEvent.Items[list.CmbEvent.ItemIndex]
-  else
-    eventFilter := '';
 
   list.CmbVariants.Items.Clear;
 
@@ -847,12 +925,30 @@ begin
   begin
     lowerLabel := Lowercase(list.MasterLabels[i]);
 
-    if eventFilter = '' then
+    // Event filter - 3 stavy: 0=Vsetky (bez filtra), 1=Ziadne (len
+    // eventName=''), inak PRESNA zhoda s vybratym nazvom eventu.
+    if list.CmbEvent.ItemIndex = 0 then
       eventMatches := true
+    else if list.CmbEvent.ItemIndex = 1 then
+      eventMatches := (list.MasterEvents[i] = '')
     else
-      eventMatches := (list.MasterEvents[i] = eventFilter);
+      eventMatches := (list.MasterEvents[i] = list.CmbEvent.Items[list.CmbEvent.ItemIndex]);
 
-    if eventMatches and ((filter = '') or (Pos(lowerFilter, lowerLabel) > 0)) then
+    // Area filter - rovnaky princip ako Event vyssie. POZOR: predtym tu bola
+    // vynimka "AreaName='' vzdy prejde" (eventove NPC sa ukazovali aj pri
+    // vybere konkretnej oblasti) - to sposobovalo, ze vyber oblasti nikdy
+    // nebol "cisty" (vzdy sa primiesali aj eventove NPC), co kazilo
+    // prehladnost. Teraz je to PRESNA zhoda bez vynimky - kto chce vidiet
+    // oboje naraz, vyberie 'Vsetky'; kto chce len eventove NPC, vyberie
+    // 'Ziadne' v Area filtri.
+    if list.CmbArea.ItemIndex = 0 then
+      areaMatches := true
+    else if list.CmbArea.ItemIndex = 1 then
+      areaMatches := (list.MasterAreas[i] = '')
+    else
+      areaMatches := (list.MasterAreas[i] = list.CmbArea.Items[list.CmbArea.ItemIndex]);
+
+    if eventMatches and areaMatches and ((filter = '') or (Pos(lowerFilter, lowerLabel) > 0)) then
       list.CmbVariants.Items.Add(list.MasterLabels[i]);
   end;
 
@@ -867,11 +963,16 @@ procedure DynListRebuildAmmoTop(var list: TDynList);
 var i: integer; lbl: string;
 begin
   list.CmbAmmoTop.Items.Clear;
+  list.AmmoRealCount := 0;
   for i := 1 to 10 do
   begin
     lbl := QBSlotAmmoLabel(i);
     if lbl <> '' then
+    begin
       list.CmbAmmoTop.Items.Add(lbl);
+      list.AmmoRealCount := list.AmmoRealCount + 1;
+      list.AmmoIdentifiers[list.AmmoRealCount] := QBGetSelectedIdentifier(i);
+    end;
   end;
 
   if list.CmbAmmoTop.Items.Count > 0 then
@@ -945,22 +1046,52 @@ end;
 // alebo mimo aktualnej stranky) je Visible:=false. Ziadny scroll,
 // ziadne vytvaranie/nicenie objektov.
 // Kopiruje CmbAmmoTop.Items do CmbAmmo[idx] (nie len jednu polozku -
-// overena oprava z testovania, pozri konverzaciu). Zachova aktualny
-// vyber ak zodpovedajuci text stale existuje v novom zozname.
+// overena oprava z testovania, pozri konverzaciu). Vyber sa hlada podla
+// STABILNEJ IDENTITY municie (list.Loadouts[idx].AmmoIdentifier) v CELOM
+// aktualnom zozname CmbAmmoTop/AmmoIdentifiers - nie podla pozicie ani
+// cisla slotu, takze presun tej istej municie do ineho slotu vyber
+// neodpoji. Ak sa identifikator nenajde nikde (municia bola odobrata/
+// premenovana), combo neukazuje nic (ItemIndex := -1) - ULOZENE DATA
+// (Loadouts[idx].AmmoIdentifier) SA TYM NEMENIA, len sa docasne
+// nezobrazi vyber (obnovi sa hned, ako sa munícia s tymto identifikatorom
+// niekde v Quickbelte znova objavi). Zmena 29.8.2026 - nahradza povodny
+// "zachovaj podla textu z ziveho UI" mechanizmus.
+//
+// POZOR (vyriesene 29.8.2026): predchadzajuci pokus o priamu opravu
+// (citanie priamo z dat namiesto ziveho UI) sposoboval zamrznutie SCAR Divi
+// pri nacitavani existujucich riadkov z settings.ini. Pricina: tato funkcia
+// sa vola z LoadDynList/RefreshAllDynListsFromQB VNUTRI ApplySettingsToForm,
+// teda PRED zobrazenim formulara (ConfigForm_SafeShowModal) - v tomto bode
+// este NIKDY nebolo realizovane okno (handle) pre CmbAmmo[idx] (je v
+// nezobrazenej NPC/Monsters/Loot zalozke). list.CmbAmmo[idx].Items.Assign
+// si vytvorenie tohto okna vynuti na pockanie, a robit to mimo ThreadSafeCall
+// (teda priamo z script-threadu, ako to ApplySettingsToForm robilo predtym)
+// SCAR Divi zamrazovalo - potvrdene izolovanym testom (TestSuite.scar).
+// Oprava je v 07_settings.scar: ApplySettingsToForm teraz vola LoadDynList
+// (cez LoadAllDynLists_SafeCall) aj RefreshAllDynListsFromQB (cez
+// RefreshAllDynListsFromQB_SafeCall) cez ThreadSafeCall - tato funkcia sama
+// o sebe sa NEMENI, len sa vzdy vola zo spravneho vlakna.
 procedure DynListRefreshRowAmmoCombo(var list: TDynList; idx: integer);
-var prevText: string; newIdx: integer;
+var j: integer; targetId: string; foundIdx: integer;
 begin
-  prevText := '';
-  if list.CmbAmmo[idx].ItemIndex >= 0 then
-    prevText := list.CmbAmmo[idx].Items[list.CmbAmmo[idx].ItemIndex];
-
   list.CmbAmmo[idx].Items.Assign(list.CmbAmmoTop.Items);
 
-  newIdx := list.CmbAmmo[idx].Items.IndexOf(prevText);
-  if newIdx >= 0 then
-    list.CmbAmmo[idx].ItemIndex := newIdx
-  else
-    list.CmbAmmo[idx].ItemIndex := 0;
+  foundIdx := -1;
+  targetId := list.Loadouts[idx].AmmoIdentifier;
+
+  if targetId <> '' then
+  begin
+    for j := 1 to list.AmmoRealCount do
+    begin
+      if list.AmmoIdentifiers[j] = targetId then
+      begin
+        foundIdx := j - 1;
+        Break;
+      end;
+    end;
+  end;
+
+  list.CmbAmmo[idx].ItemIndex := foundIdx;
 end;
 
 procedure DynListRefreshAllRowsAmmoCombo(var list: TDynList);
@@ -1178,7 +1309,10 @@ begin
   end;
 end;
 
-// Zapisuje zmenu municie v riadku spat do Loadouts[i].AmmoSlotIndex.
+// Zapisuje zmenu municie v riadku spat do Loadouts[i].AmmoIdentifier.
+// Pozicia v CmbAmmo[i] sa preklada na stabilny identifikator cez
+// list.AmmoIdentifiers - NIE priamo ItemIndex+1 (zmena 29.8.2026,
+// identita namiesto pozicie/slotu, pozri DynListRefreshRowAmmoCombo).
 procedure DynListRowAmmoChange(var list: TDynList; Sender: TObject);
 var i: integer;
 begin
@@ -1186,10 +1320,10 @@ begin
   begin
     if Sender = list.CmbAmmo[i] then
     begin
-      if list.CmbAmmo[i].ItemIndex >= 0 then
-        list.Loadouts[i].AmmoSlotIndex := list.CmbAmmo[i].ItemIndex + 1
+      if (list.CmbAmmo[i].ItemIndex >= 0) and (list.CmbAmmo[i].ItemIndex < list.AmmoRealCount) then
+        list.Loadouts[i].AmmoIdentifier := list.AmmoIdentifiers[list.CmbAmmo[i].ItemIndex + 1]
       else
-        list.Loadouts[i].AmmoSlotIndex := 0;
+        list.Loadouts[i].AmmoIdentifier := '';
       Exit;
     end;
   end;
@@ -1271,10 +1405,10 @@ begin
   list.Loadouts[list.ItemCount].AllowFollow := false;
   list.Loadouts[list.ItemCount].AllowBastion := false;
 
-  if list.CmbAmmoTop.ItemIndex >= 0 then
-    list.Loadouts[list.ItemCount].AmmoSlotIndex := list.CmbAmmoTop.ItemIndex + 1
+  if (list.CmbAmmoTop.ItemIndex >= 0) and (list.CmbAmmoTop.ItemIndex < list.AmmoRealCount) then
+    list.Loadouts[list.ItemCount].AmmoIdentifier := list.AmmoIdentifiers[list.CmbAmmoTop.ItemIndex + 1]
   else
-    list.Loadouts[list.ItemCount].AmmoSlotIndex := 0;
+    list.Loadouts[list.ItemCount].AmmoIdentifier := '';
 
   for j := 1 to 10 do
     list.Loadouts[list.ItemCount].ItemSlots[j] := list.ChkItemTop[j].Visible and list.ChkItemTop[j].Checked;
@@ -1425,6 +1559,23 @@ begin
     OnChange := OnSearchChange;
   end;
 
+  // Oblast filter - na rovnakom riadku ako Event, vpravo od neho (ziadny
+  // vertikalny posun ostatnych prvkov, dost miesta do 740px sirky panelu).
+  list.LblArea := TLabel.Create(ConfigForm.Form1);
+  with list.LblArea do
+  begin
+    Parent := parentTab; Left := 370; Top := 39;
+    Caption := 'Oblas:';
+  end;
+
+  list.CmbArea := TComboBox.Create(ConfigForm.Form1);
+  with list.CmbArea do
+  begin
+    Parent := parentTab; Left := 420; Top := 36; Width := 310; Height := 21;
+    Style := csDropDownList;
+    OnChange := OnSearchChange;
+  end;
+
   list.LblStatus := TLabel.Create(ConfigForm.Form1);
   with list.LblStatus do
   begin
@@ -1508,6 +1659,7 @@ begin
 
   DynListBuildMaster(list);
   DynListBuildEventCombo(list);
+  DynListBuildAreaCombo(list);
   DynListFilterCombo(list);
   DynListRebuildAmmoTop(list);
   DynListRebuildItemTop(list);
@@ -1753,6 +1905,370 @@ begin
 end;
 
 // =============================================================================
+// ULOHY (podmienky pre auto-use itemov v boji, TryUseCombatItems 30_combat.scar) -
+// rovnaky vzor dynamickeho zoznamu ako BMList* vyssie (ScrollBox + pole
+// kontroliek prebudovavane pri kazdej zmene), len s viac stlpcami na riadok
+// (item, HP< checkbox+edit, VP< checkbox+edit, Zap. checkbox, Zmazat).
+// =============================================================================
+
+// Zostavi zoznam poloziek AKTUALNE priradenych v niektorom z 10 Quickbelt
+// slotov - cita live z UI comboboxov (QBSlotItemName), nie z Config.QB (to sa
+// napln az po zatvoreni formulara, pozri komentar pri SaveBMConfig). Vola sa
+// az z ApplySettingsToForm (07_settings.scar), PO LoadQBConfig_SafeCall -
+// inak by boli Quickbelt comboboxy este prazdne.
+procedure TaskListBuildMaster(var tl: TItemTaskListUI);
+var
+  i, j, itemIdx: integer;
+  itemName: string;
+  alreadyIn: boolean;
+begin
+  tl.MasterCount := 0;
+
+  for i := 1 to 10 do
+  begin
+    itemName := QBSlotItemName(i);
+    if itemName = '' then Continue;
+
+    alreadyIn := false;
+    for j := 1 to tl.MasterCount do
+      if tl.MasterNames[j] = itemName then
+      begin
+        alreadyIn := true;
+        Break;
+      end;
+    if alreadyIn then Continue;
+
+    itemIdx := FindQuickbeltItemIndexByName(itemName);
+    if itemIdx = 0 then Continue;
+
+    tl.MasterCount := tl.MasterCount + 1;
+    tl.MasterNames[tl.MasterCount] := itemName;
+    tl.MasterIdentifiers[tl.MasterCount] := QuickbeltItems[itemIdx].Identifier;
+  end;
+
+  tl.CmbItem.Items.Clear;
+  for i := 1 to tl.MasterCount do
+    tl.CmbItem.Items.Add(tl.MasterNames[i]);
+  if tl.CmbItem.Items.Count > 0 then
+    tl.CmbItem.ItemIndex := 0;
+end;
+
+procedure TaskListRepositionItems(var tl: TItemTaskListUI; startFrom: integer);
+var i, y: integer;
+begin
+  for i := startFrom to tl.ItemCount do
+  begin
+    y := DYN_LIST_TOP + (i - 1) * DYN_ITEM_HEIGHT;
+    tl.LblItems[i].Top := y + 2;    tl.LblItems[i].Left := DYN_LIST_LEFT;
+    tl.ChkHP[i].Top := y;           tl.ChkHP[i].Left := 130;
+    tl.EdtHP[i].Top := y - 2;       tl.EdtHP[i].Left := 148;
+    tl.ChkVP[i].Top := y;           tl.ChkVP[i].Left := 195;
+    tl.EdtVP[i].Top := y - 2;       tl.EdtVP[i].Left := 213;
+    tl.ChkEnabled[i].Top := y;      tl.ChkEnabled[i].Left := 260;
+    tl.BtnRemove[i].Top := y;       tl.BtnRemove[i].Left := 285;
+  end;
+end;
+
+// Rovnaky princip ako BMListRecreateScrollBox - pozri komentar tam.
+procedure TaskListRecreateScrollBox(var tl: TItemTaskListUI);
+var i: integer;
+begin
+  for i := 1 to tl.ItemCount do
+  begin
+    tl.LblItems[i].Parent := nil;
+    tl.ChkHP[i].Parent := nil;
+    tl.EdtHP[i].Parent := nil;
+    tl.ChkVP[i].Parent := nil;
+    tl.EdtVP[i].Parent := nil;
+    tl.ChkEnabled[i].Parent := nil;
+    tl.BtnRemove[i].Parent := nil;
+  end;
+
+  tl.ScrollBox.Free;
+
+  tl.ScrollBox := TScrollBox.Create(ConfigForm.Form1);
+  with tl.ScrollBox do
+  begin
+    Parent := tl.Tab; Left := 5; Top := 115; Width := 375; Height := 340;
+  end;
+
+  for i := 1 to tl.ItemCount do
+  begin
+    tl.LblItems[i].Parent := tl.ScrollBox;
+    tl.ChkHP[i].Parent := tl.ScrollBox;
+    tl.EdtHP[i].Parent := tl.ScrollBox;
+    tl.ChkVP[i].Parent := tl.ScrollBox;
+    tl.EdtVP[i].Parent := tl.ScrollBox;
+    tl.ChkEnabled[i].Parent := tl.ScrollBox;
+    tl.BtnRemove[i].Parent := tl.ScrollBox;
+  end;
+end;
+
+procedure TaskListRemoveAtIndex(var tl: TItemTaskListUI; idx: integer);
+var i: integer;
+begin
+  if (idx < 1) or (idx > tl.ItemCount) then
+    Exit;
+
+  tl.LblItems[idx].Visible := false;
+  tl.ChkHP[idx].Visible := false;
+  tl.EdtHP[idx].Visible := false;
+  tl.ChkVP[idx].Visible := false;
+  tl.EdtVP[idx].Visible := false;
+  tl.ChkEnabled[idx].Visible := false;
+  tl.BtnRemove[idx].Visible := false;
+
+  for i := idx to tl.ItemCount - 1 do
+  begin
+    tl.LblItems[i] := tl.LblItems[i + 1];
+    tl.ChkHP[i] := tl.ChkHP[i + 1];
+    tl.EdtHP[i] := tl.EdtHP[i + 1];
+    tl.ChkVP[i] := tl.ChkVP[i + 1];
+    tl.EdtVP[i] := tl.EdtVP[i + 1];
+    tl.ChkEnabled[i] := tl.ChkEnabled[i + 1];
+    tl.BtnRemove[i] := tl.BtnRemove[i + 1];
+    tl.ItemNames[i] := tl.ItemNames[i + 1];
+    tl.ItemIdentifiers[i] := tl.ItemIdentifiers[i + 1];
+  end;
+
+  tl.ItemCount := tl.ItemCount - 1;
+  TaskListRepositionItems(tl, idx);
+  TaskListRecreateScrollBox(tl);
+  tl.LblStatus.Caption := IntToStr(tl.ItemCount) + ' aktivnych uloh';
+end;
+
+procedure TaskListRemoveClick(var tl: TItemTaskListUI; Sender: TObject);
+var i: integer;
+begin
+  for i := 1 to tl.ItemCount do
+  begin
+    if Sender = tl.BtnRemove[i] then
+    begin
+      TaskListRemoveAtIndex(tl, i);
+      Exit;
+    end;
+  end;
+end;
+
+// Spolocne vytvorenie kontroliek jedneho riadku - pouziva ho aj TaskListAddItem
+// (nova uloha z formulara), aj LoadItemTasksList (07_settings.scar, nacitanie
+// z ini pri otvoreni).
+procedure TaskListCreateRow(var tl: TItemTaskListUI; itemName, itemIdentifier: string;
+                            hpEnabled: boolean; hpPercent: integer;
+                            vpEnabled: boolean; vpPercent: integer;
+                            taskEnabled: boolean; OnRemoveClick: TNotifyEvent);
+var y: integer;
+begin
+  tl.ItemCount := tl.ItemCount + 1;
+  tl.ItemNames[tl.ItemCount] := itemName;
+  tl.ItemIdentifiers[tl.ItemCount] := itemIdentifier;
+  y := DYN_LIST_TOP + (tl.ItemCount - 1) * DYN_ITEM_HEIGHT;
+
+  tl.LblItems[tl.ItemCount] := TLabel.Create(ConfigForm.Form1);
+  with tl.LblItems[tl.ItemCount] do
+  begin
+    Parent := tl.ScrollBox; Left := DYN_LIST_LEFT; Top := y + 2;
+    Caption := itemName;
+  end;
+
+  tl.ChkHP[tl.ItemCount] := TCheckBox.Create(ConfigForm.Form1);
+  with tl.ChkHP[tl.ItemCount] do
+  begin
+    Parent := tl.ScrollBox; Left := 130; Top := y; Width := 17; Height := 17;
+    Caption := '';
+    if hpEnabled then begin Checked := true; State := cbChecked; end
+    else begin Checked := false; State := cbUnchecked; end;
+  end;
+
+  tl.EdtHP[tl.ItemCount] := TEdit.Create(ConfigForm.Form1);
+  with tl.EdtHP[tl.ItemCount] do
+  begin
+    Parent := tl.ScrollBox; Left := 148; Top := y - 2; Width := 35; Height := 19;
+    Text := IntToStr(hpPercent);
+  end;
+
+  tl.ChkVP[tl.ItemCount] := TCheckBox.Create(ConfigForm.Form1);
+  with tl.ChkVP[tl.ItemCount] do
+  begin
+    Parent := tl.ScrollBox; Left := 195; Top := y; Width := 17; Height := 17;
+    Caption := '';
+    if vpEnabled then begin Checked := true; State := cbChecked; end
+    else begin Checked := false; State := cbUnchecked; end;
+  end;
+
+  tl.EdtVP[tl.ItemCount] := TEdit.Create(ConfigForm.Form1);
+  with tl.EdtVP[tl.ItemCount] do
+  begin
+    Parent := tl.ScrollBox; Left := 213; Top := y - 2; Width := 35; Height := 19;
+    Text := IntToStr(vpPercent);
+  end;
+
+  tl.ChkEnabled[tl.ItemCount] := TCheckBox.Create(ConfigForm.Form1);
+  with tl.ChkEnabled[tl.ItemCount] do
+  begin
+    Parent := tl.ScrollBox; Left := 260; Top := y; Width := 17; Height := 17;
+    Caption := '';
+    if taskEnabled then begin Checked := true; State := cbChecked; end
+    else begin Checked := false; State := cbUnchecked; end;
+  end;
+
+  tl.BtnRemove[tl.ItemCount] := TButton.Create(ConfigForm.Form1);
+  with tl.BtnRemove[tl.ItemCount] do
+  begin
+    Parent := tl.ScrollBox; Left := 285; Top := y; Width := 25; Height := 20;
+    Caption := 'X'; OnClick := OnRemoveClick;
+  end;
+
+  tl.LblStatus.Caption := IntToStr(tl.ItemCount) + ' aktivnych uloh';
+end;
+
+// Klik na "Pridat ulohu" - ak vybraty item uz ulohu ma (max 1/item, potvrdene
+// uzivatelom), UPRAVI existujuci riadok namiesto pridania duplicity.
+procedure TaskListAddItem(var tl: TItemTaskListUI; OnRemoveClick: TNotifyEvent);
+var
+  selectedName, selectedIdentifier: string;
+  hpEnabled, vpEnabled: boolean;
+  hpPercent, vpPercent: integer;
+  i, existingIdx: integer;
+begin
+  if tl.CmbItem.ItemIndex < 0 then
+    Exit;
+
+  if (not tl.ChkHPNew.Checked) and (not tl.ChkVPNew.Checked) then
+  begin
+    ShowMessage('Zaskrtni aspon jednu podmienku (HP alebo VP).');
+    Exit;
+  end;
+
+  if tl.ItemCount >= MAX_ITEM_TASKS then
+    Exit;
+
+  selectedName := tl.CmbItem.Items[tl.CmbItem.ItemIndex];
+  selectedIdentifier := '';
+  for i := 1 to tl.MasterCount do
+  begin
+    if tl.MasterNames[i] = selectedName then
+    begin
+      selectedIdentifier := tl.MasterIdentifiers[i];
+      Break;
+    end;
+  end;
+  if selectedIdentifier = '' then
+    Exit;
+
+  hpEnabled := tl.ChkHPNew.Checked;
+  hpPercent := StrToIntDef(tl.EdtHPNew.Text, 50);
+  vpEnabled := tl.ChkVPNew.Checked;
+  vpPercent := StrToIntDef(tl.EdtVPNew.Text, 50);
+
+  existingIdx := 0;
+  for i := 1 to tl.ItemCount do
+  begin
+    if tl.ItemIdentifiers[i] = selectedIdentifier then
+    begin
+      existingIdx := i;
+      Break;
+    end;
+  end;
+
+  if existingIdx > 0 then
+  begin
+    tl.ChkHP[existingIdx].Checked := hpEnabled;
+    tl.EdtHP[existingIdx].Text := IntToStr(hpPercent);
+    tl.ChkVP[existingIdx].Checked := vpEnabled;
+    tl.EdtVP[existingIdx].Text := IntToStr(vpPercent);
+    tl.ChkEnabled[existingIdx].Checked := true;
+    Exit;
+  end;
+
+  TaskListCreateRow(tl, selectedName, selectedIdentifier, hpEnabled, hpPercent,
+                    vpEnabled, vpPercent, true, OnRemoveClick);
+end;
+
+procedure TaskListInitUI(var tl: TItemTaskListUI; parentTab: TTabSheet;
+                         OnAddClick: TNotifyEvent);
+var lblNew1, lblNew2, lblColItem, lblColHP, lblColVP, lblColEnabled: TLabel;
+begin
+  tl.Tab := parentTab;
+  tl.ItemCount := 0;
+  tl.MasterCount := 0;
+
+  lblNew1 := TLabel.Create(ConfigForm.Form1);
+  with lblNew1 do
+  begin
+    Parent := parentTab; Left := 10; Top := 15;
+    Caption := 'Pridat ulohu pre polozku z Quickbeltu:';
+  end;
+
+  tl.CmbItem := TComboBox.Create(ConfigForm.Form1);
+  with tl.CmbItem do
+  begin
+    Parent := parentTab; Left := 10; Top := 35; Width := 160; Height := 21;
+    Style := csDropDownList;
+  end;
+
+  lblNew2 := TLabel.Create(ConfigForm.Form1);
+  with lblNew2 do begin Parent := parentTab; Left := 180; Top := 38; Caption := 'HP pod:'; end;
+
+  tl.ChkHPNew := TCheckBox.Create(ConfigForm.Form1);
+  with tl.ChkHPNew do
+  begin
+    Parent := parentTab; Left := 232; Top := 37; Width := 17; Height := 17; Caption := '';
+  end;
+
+  tl.EdtHPNew := TEdit.Create(ConfigForm.Form1);
+  with tl.EdtHPNew do
+  begin
+    Parent := parentTab; Left := 250; Top := 35; Width := 35; Height := 19; Text := '50';
+  end;
+
+  with TLabel.Create(ConfigForm.Form1) do
+  begin
+    Parent := parentTab; Left := 290; Top := 38; Caption := 'VP pod:';
+  end;
+
+  tl.ChkVPNew := TCheckBox.Create(ConfigForm.Form1);
+  with tl.ChkVPNew do
+  begin
+    Parent := parentTab; Left := 340; Top := 37; Width := 17; Height := 17; Caption := '';
+  end;
+
+  tl.EdtVPNew := TEdit.Create(ConfigForm.Form1);
+  with tl.EdtVPNew do
+  begin
+    Parent := parentTab; Left := 358; Top := 35; Width := 35; Height := 19; Text := '50';
+  end;
+
+  tl.BtnAdd := TButton.Create(ConfigForm.Form1);
+  with tl.BtnAdd do
+  begin
+    Parent := parentTab; Left := 10; Top := 62; Width := 110; Height := 23;
+    Caption := 'Pridat ulohu'; OnClick := OnAddClick;
+  end;
+
+  tl.LblStatus := TLabel.Create(ConfigForm.Form1);
+  with tl.LblStatus do
+  begin
+    Parent := parentTab; Left := 10; Top := 92; Caption := '0 aktivnych uloh';
+  end;
+
+  lblColItem := TLabel.Create(ConfigForm.Form1);
+  with lblColItem do begin Parent := parentTab; Left := DYN_LIST_LEFT; Top := 100; Caption := 'Polozka'; end;
+  lblColHP := TLabel.Create(ConfigForm.Form1);
+  with lblColHP do begin Parent := parentTab; Left := 130; Top := 100; Caption := 'HP<'; end;
+  lblColVP := TLabel.Create(ConfigForm.Form1);
+  with lblColVP do begin Parent := parentTab; Left := 195; Top := 100; Caption := 'VP<'; end;
+  lblColEnabled := TLabel.Create(ConfigForm.Form1);
+  with lblColEnabled do begin Parent := parentTab; Left := 260; Top := 100; Caption := 'Zap.'; end;
+
+  tl.ScrollBox := TScrollBox.Create(ConfigForm.Form1);
+  with tl.ScrollBox do
+  begin
+    Parent := parentTab; Left := 5; Top := 115; Width := 375; Height := 340;
+  end;
+end;
+
+// =============================================================================
 // PER-ZÁLOŽKOVÉ CLICK HANDLERY (tenké wrappery)
 // =============================================================================
 
@@ -1905,6 +2421,16 @@ begin
   BMListAddItem(ConfigForm.BMList, @BMListItemRemoveClick);
 end;
 
+procedure TaskListItemRemoveClick(Sender: TObject);
+begin
+  TaskListRemoveClick(ConfigForm.TaskList, Sender);
+end;
+
+procedure TaskListItemAddClick(Sender: TObject);
+begin
+  TaskListAddItem(ConfigForm.TaskList, @TaskListItemRemoveClick);
+end;
+
 // =============================================================================
 // STRATÉGIA HANDLERY (priorita kategórií + repair trackbary)
 // =============================================================================
@@ -1946,6 +2472,11 @@ begin
   RefreshCatPriorityListBox(idx + 1);
 end;
 
+procedure ZoomLevelChange(Sender: TObject);
+begin
+  ConfigForm.lblZoomVal.Caption := IntToStr(ConfigForm.tbZoomLevel.Position * 10) + '%';
+end;
+
 procedure TryBelowChange(Sender: TObject);
 begin
   ConfigForm.lblTryBelowVal.Caption := IntToStr(ConfigForm.tbTryBelowPercent.Position) + '%';
@@ -1977,6 +2508,7 @@ begin
     TabMonsters := TTabSheet.Create(Form1);
     TabLoot := TTabSheet.Create(Form1);
     TabBM := TTabSheet.Create(Form1);
+  TabTasks := TTabSheet.Create(Form1);
     TabShip := TTabSheet.Create(Form1);
     Button1 := TButton.Create(Form1);
 
@@ -1985,6 +2517,9 @@ begin
     lblMapTheme := TLabel.Create(Form1);
     cmbMapTheme := TComboBox.Create(Form1);
     chkAvoidIslands := TCheckBox.Create(Form1);
+    lblZoom := TLabel.Create(Form1);
+    tbZoomLevel := TTrackBar.Create(Form1);
+    lblZoomVal := TLabel.Create(Form1);
 
     gbRepair := TGroupBox.Create(Form1);
     chkRepairWhileWorking := TCheckBox.Create(Form1);
@@ -2027,7 +2562,7 @@ begin
       Left := 250;
       Top := 50;
       Caption := 'SCAR NOVA - Nastavenia';
-      ClientHeight := 650;
+      ClientHeight := 680;
       ClientWidth := 780;
       Color := clWindow;
       Font.Charset := DEFAULT_CHARSET;
@@ -2041,7 +2576,7 @@ begin
 
     with PageControl1 do
     begin
-      Parent := Form1; Left := 10; Top := 10; Width := 760; Height := 570;
+      Parent := Form1; Left := 10; Top := 10; Width := 760; Height := 600;
       ActivePage := TabGeneral; TabOrder := 0;
     end;
 
@@ -2052,6 +2587,7 @@ begin
     with TabMonsters do begin PageControl := PageControl1; Caption := 'Monsters'; end;
     with TabLoot do begin PageControl := PageControl1; Caption := 'Loot'; end;
     with TabBM do begin PageControl := PageControl1; Caption := 'BM'; end;
+  with TabTasks do begin PageControl := PageControl1; Caption := 'Ulohy'; end;
 
     // ===================== TAB: HLAVNE - zaklad =====================
 
@@ -2079,11 +2615,20 @@ begin
       Checked := False; State := cbUnchecked; TabOrder := 2;
     end;
 
+    with lblZoom do begin Parent := TabGeneral; Left := 20; Top := 106; Caption := 'Priblizenie pri starte (0%=oddialene, 100%=priblizene):'; end;
+    with tbZoomLevel do
+    begin
+      Parent := TabGeneral; Left := 20; Top := 124; Width := 250; Height := 25;
+      Min := 0; Max := 10; Position := 10; TickStyle := tsAuto; Frequency := 1;
+      OnChange := @ZoomLevelChange; TabOrder := 3;
+    end;
+    with lblZoomVal do begin Parent := TabGeneral; Left := 280; Top := 129; Caption := '100%'; end;
+
     // ===================== TAB: HLAVNE - oprava =====================
 
     with gbRepair do
     begin
-      Parent := TabGeneral; Left := 20; Top := 115; Width := 360; Height := 220;
+      Parent := TabGeneral; Left := 20; Top := 155; Width := 360; Height := 220;
       Caption := 'Oprava';
     end;
 
@@ -2094,7 +2639,7 @@ begin
       Checked := True; State := cbChecked; TabOrder := 3;
     end;
 
-    with lblTryBelow do begin Parent := gbRepair; Left := 15; Top := 50; Caption := 'Skus opravit pod (ak vyssie vypnute):'; end;
+    with lblTryBelow do begin Parent := gbRepair; Left := 15; Top := 50; Caption := 'Opravuj aspon na (%):'; end;
     with tbTryBelowPercent do
     begin
       Parent := gbRepair; Left := 15; Top := 68; Width := 250; Height := 25;
@@ -2139,7 +2684,7 @@ begin
 
     with gbStrategy do
     begin
-      Parent := TabGeneral; Left := 20; Top := 345; Width := 360; Height := 190;
+      Parent := TabGeneral; Left := 20; Top := 385; Width := 360; Height := 190;
       Caption := 'Strategia';
     end;
 
@@ -2158,7 +2703,7 @@ begin
     with rbNavTravel do
     begin
       Parent := gbStrategy; Left := 15; Top := 60; Width := 200; Height := 17;
-      Caption := 'Cestovanie (corner-run)'; Checked := False;
+      Caption := 'Aktivny lov priser'; Checked := False;
     end;
 
     with gbCatPriority do
@@ -2226,6 +2771,7 @@ begin
     end;
 
     BMListInitUI(BMList, TabBM, @BMListItemAddClick, @BMListSearchChange);
+  TaskListInitUI(TaskList, TabTasks, @TaskListItemAddClick);
 
     // ===================== TAB: LOÏ =====================
 
@@ -2351,6 +2897,7 @@ begin
   Config.HoursToRun := hours;
   Config.MapTheme := ConfigForm.cmbMapTheme.ItemIndex;
   Config.AvoidIslands := ConfigForm.chkAvoidIslands.Checked;
+  Config.ZoomLevel := ConfigForm.tbZoomLevel.Position * 10;
 
   // Repair
   Config.Repair.WhileWorking := ConfigForm.chkRepairWhileWorking.Checked;
@@ -2392,6 +2939,18 @@ begin
     Config.BM.Entries[Config.BM.EntryCount].Name := ConfigForm.BMList.ItemNames[i];
     Config.BM.Entries[Config.BM.EntryCount].Enabled := ConfigForm.BMList.ChkItems[i].Checked;
     Config.BM.Entries[Config.BM.EntryCount].SlotKey := VK_KEY_0 + ConfigForm.BMList.CmbSlot[i].ItemIndex;
+  end;
+
+  // Ulohy (podmienky pre auto-use itemov, Ulohy zalozka)
+  Config.ItemTaskCount := ConfigForm.TaskList.ItemCount;
+  for i := 1 to ConfigForm.TaskList.ItemCount do
+  begin
+    Config.ItemTasks[i].ItemIdentifier := ConfigForm.TaskList.ItemIdentifiers[i];
+    Config.ItemTasks[i].Enabled := ConfigForm.TaskList.ChkEnabled[i].Checked;
+    Config.ItemTasks[i].HPBelowEnabled := ConfigForm.TaskList.ChkHP[i].Checked;
+    Config.ItemTasks[i].HPBelowPercent := StrToIntDef(ConfigForm.TaskList.EdtHP[i].Text, 50);
+    Config.ItemTasks[i].VPBelowEnabled := ConfigForm.TaskList.ChkVP[i].Checked;
+    Config.ItemTasks[i].VPBelowPercent := StrToIntDef(ConfigForm.TaskList.EdtVP[i].Text, 50);
   end;    
 
   // Quickbelt (sloty 1-10, slot 10 = kláves 0)

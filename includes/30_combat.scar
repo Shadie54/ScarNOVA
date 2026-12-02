@@ -148,23 +148,31 @@ var
   farA, farB: integer;
   loadout: TTargetLoadout;
   hasLoadout, allowBoard: boolean;
+  ppX, ppY: extended;
 begin
   theme := MapThemes[Position.MapTheme];
   Result := false;
 
+  // Zoom-aware policko->pixel prevod (14_zoom_control.scar) - vsetky
+  // vzdialenosti nizsie (blizke aj daleke vrecka) su teraz kalibrovane v
+  // politckach a prepocitavaju sa podla AKTUALNEHO Config.ZoomLevel, nie
+  // len pevne pri 100% zoome ako predtym (26.10.2026).
+  ppX := PxPerTileX(Config.ZoomLevel);
+  ppY := PxPerTileY(Config.ZoomLevel);
+
   if targetType = ttShipwreck then
   begin
-    innerX := HARPOON_POCKET_INNER_X;
-    offsetX := HARPOON_POCKET_OFFSET_X;
-    innerY := HARPOON_POCKET_INNER_Y;
-    offsetY := HARPOON_POCKET_OFFSET_Y;
+    innerX := Round(HARPOON_POCKET_INNER_X_TILES * ppX);
+    offsetX := Round(HARPOON_POCKET_OFFSET_X_TILES * ppX);
+    innerY := Round(HARPOON_POCKET_INNER_Y_TILES * ppY);
+    offsetY := Round(HARPOON_POCKET_OFFSET_Y_TILES * ppY);
   end
   else
   begin
-    innerX := CANNON_POCKET_INNER_X;
-    offsetX := CANNON_POCKET_OFFSET_X;
-    innerY := CANNON_POCKET_INNER_Y;
-    offsetY := CANNON_POCKET_OFFSET_Y;
+    innerX := Round(CANNON_POCKET_INNER_X_TILES * ppX);
+    offsetX := Round(CANNON_POCKET_OFFSET_X_TILES * ppX);
+    innerY := Round(CANNON_POCKET_INNER_Y_TILES * ppY);
+    offsetY := Round(CANNON_POCKET_OFFSET_Y_TILES * ppY);
   end;
 
   // AllowBoard rozhoduje blizky (Board=true, hodnoty vyssie) vs daleky
@@ -177,13 +185,13 @@ begin
   begin
     if targetType = ttShipwreck then
     begin
-      farA := Round(Config.Ship.HarpoonRangeTiles * PX_PER_TILE_X * FAR_RANGE_SAFETY_FACTOR);
-      farB := Round(Config.Ship.HarpoonRangeTiles * PX_PER_TILE_Y * FAR_RANGE_SAFETY_FACTOR);
+      farA := Round(Config.Ship.HarpoonRangeTiles * ppX * FAR_RANGE_SAFETY_FACTOR);
+      farB := Round(Config.Ship.HarpoonRangeTiles * ppY * FAR_RANGE_SAFETY_FACTOR);
     end
     else
     begin
-      farA := Round(Config.Ship.CannonRangeTiles * PX_PER_TILE_X * FAR_RANGE_SAFETY_FACTOR);
-      farB := Round(Config.Ship.CannonRangeTiles * PX_PER_TILE_Y * FAR_RANGE_SAFETY_FACTOR);
+      farA := Round(Config.Ship.CannonRangeTiles * ppX * FAR_RANGE_SAFETY_FACTOR);
+      farB := Round(Config.Ship.CannonRangeTiles * ppY * FAR_RANGE_SAFETY_FACTOR);
     end;
 
     if (farA > offsetX) and (farB > offsetY) then
@@ -334,6 +342,55 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
+// Ako IsItemOffCooldown, ale navyse pozna stackovatelne itemy (Eye of
+// Precision: max 5 stackov, kazde pouzitie o 10s cooldowne pridava stack a
+// resetuje 60s trvanie). Kym item este nema max stackov, pouzi ho hned ako
+// je cooldown pripraveny (rovnake ako doteraz). Ked uz ma max stackov,
+// nema zmysel mrhat pouzitim kazdy cooldown - staci obnovit tesne PRED
+// vyprsanim trvania (STACK_REFRESH_MARGIN_MS), aby stacky nespadli na 0.
+// Nestackovatelne itemy (MaxStacks=1, drviva vacsina) sa spravaju uplne
+// rovnako ako predtym - ziadna zmena v ich chovani.
+// -----------------------------------------------------------------------------
+function IsItemReadyToUse(slotIdx, itemIdx: integer): boolean;
+begin
+  Result := IsItemOffCooldown(slotIdx);
+  if not Result then
+    Exit;
+
+  if QuickbeltItems[itemIdx].MaxStacks <= 1 then
+    Exit;
+
+  // Trvanie uz davno vyprsalo (bot dlhsie nebezal / prerusenie) - nase
+  // interne pocitadlo stackov uz nesedi s realnym stavom v hre.
+  if GetSystemTime > ItemStackExpiresAt[slotIdx] then
+    ItemStackCount[slotIdx] := 0;
+
+  if ItemStackCount[slotIdx] < QuickbeltItems[itemIdx].MaxStacks then
+    Exit;  // este nema max stackov - Result uz true (cooldown pripraveny)
+
+  Result := GetSystemTime >= (ItemStackExpiresAt[slotIdx] - STACK_REFRESH_MARGIN_MS);
+end;
+
+// -----------------------------------------------------------------------------
+// Centralny zapis "item bol prave pouzity" - aktualizuje cooldown timestamp
+// AJ stackovaciu evidenciu (ak je item stackovatelny). Pouzivaju obe
+// TryUseCombatItems aj TryUseTaskItems namiesto priameho zapisu do
+// ItemLastUsedTick, aby stackovacia logika bola na jednom mieste.
+// -----------------------------------------------------------------------------
+procedure RegisterItemActivation(slotIdx, itemIdx: integer);
+begin
+  ItemLastUsedTick[slotIdx] := GetSystemTime;
+
+  if QuickbeltItems[itemIdx].MaxStacks <= 1 then
+    Exit;
+
+  if ItemStackCount[slotIdx] < QuickbeltItems[itemIdx].MaxStacks then
+    Inc(ItemStackCount[slotIdx]);
+
+  ItemStackExpiresAt[slotIdx] := GetSystemTime + QuickbeltItems[itemIdx].DurationMs;
+end;
+
+// -----------------------------------------------------------------------------
 // Prejde vsetky QB sloty dostupne pre dany variant (ItemSlots z
 // TTargetLoadout, uz projektovane do ItemSlotVariant* v
 // ApplyTargetLoadoutsToRuntime) a pouzije kazdy, ktory je "item" kategoria,
@@ -341,10 +398,63 @@ end;
 // (stlac len raz za suboj - toggleUsed) alebo je off cooldown (stlac a
 // zapis cas pouzitia). Vracia true, ak sa pouzil aspon jeden item.
 // -----------------------------------------------------------------------------
+// Najde AKTIVNU ulohu (Config.ItemTasks, Ulohy zalozka) pre dany item podla
+// Identifier. Vracia 0, ak item ziadnu zapnutu ulohu nema - vtedy
+// TryUseCombatItems nekontroluje nic navyse (spravanie bez zmeny).
+// -----------------------------------------------------------------------------
+
+function FindItemTaskIndex(itemIdentifier: string): integer;
+var i: integer;
+begin
+  Result := 0;
+  for i := 1 to Config.ItemTaskCount do
+  begin
+    if (Config.ItemTasks[i].ItemIdentifier = itemIdentifier) and Config.ItemTasks[i].Enabled then
+    begin
+      Result := i;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Vyhodnoti, ci VSETKY zapnute podmienky danej ulohy platia naraz (AND).
+// GetShipHpPercent/GetVoodooPercent mozu vratit -1 (bar sa nikdy nenasiel) -
+// v tom pripade sa podmienka povazuje za NESPLNENU (radsej item nepouzit,
+// nez ho pouzit na zaklade zlej/chybajucej detekcie).
+// -----------------------------------------------------------------------------
+
+function ItemTaskConditionsMet(taskIdx: integer): boolean;
+var hp, vp: integer;
+begin
+  Result := true;
+
+  if Config.ItemTasks[taskIdx].HPBelowEnabled then
+  begin
+    hp := GetShipHpPercent;
+    if (hp < 0) or (hp >= Config.ItemTasks[taskIdx].HPBelowPercent) then
+    begin
+      Result := false;
+      Exit;
+    end;
+  end;
+
+  if Config.ItemTasks[taskIdx].VPBelowEnabled then
+  begin
+    vp := GetVoodooPercent;
+    if (vp < 0) or (vp >= Config.ItemTasks[taskIdx].VPBelowPercent) then
+    begin
+      Result := false;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
 
 function TryUseCombatItems(variantName: string; var toggleUsed: TQBSlotFlags): boolean;
 var
-  slotIdx, itemIdx, vkKey: integer;
+  slotIdx, itemIdx, vkKey, taskIdx: integer;
 begin
   Result := false;
 
@@ -366,6 +476,10 @@ begin
     if not QuickbeltItems[itemIdx].AutoUseInCombat then
       Continue;
 
+    taskIdx := FindItemTaskIndex(QuickbeltItems[itemIdx].Identifier);
+    if (taskIdx > 0) and not ItemTaskConditionsMet(taskIdx) then
+      Continue;
+
     if slotIdx = 10 then
       vkKey := VK_KEY_0
     else
@@ -377,6 +491,7 @@ begin
       begin
         ActivateItem(vkKey);
         LastCombatActionTime := GetSystemTime;
+        ItemUsedSinceLastVoodooCheck := true;
         toggleUsed[slotIdx] := true;
         RandomWait(Config.Timing.RandomWait);
         LogInfo('TryUseCombatItems: zapnuty ON/OFF item "' + QuickbeltItems[itemIdx].Name +
@@ -386,17 +501,74 @@ begin
     end
     else
     begin
-      if IsItemOffCooldown(slotIdx) then
+      if IsItemReadyToUse(slotIdx, itemIdx) then
       begin
         ActivateItem(vkKey);
         LastCombatActionTime := GetSystemTime;
-        ItemLastUsedTick[slotIdx] := GetSystemTime;
+        ItemUsedSinceLastVoodooCheck := true;
+        RegisterItemActivation(slotIdx, itemIdx);
         RandomWait(Config.Timing.RandomWait);
         LogInfo('TryUseCombatItems: pouzity item "' + QuickbeltItems[itemIdx].Name +
                 '" (slot ' + IntToStr(slotIdx) + ').');
         Result := true;
       end;
     end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Nezavisly spustac pre polozky s AKTIVNOU ulohou (Ulohy zalozka) - "item +
+// podmienka splnena = vykonaj", uplne nezavisle od NPC-specifickeho
+// zaskrtnutia (IsItemSlotEnabledForVariant) aj od AutoUseInCombat. Vola sa
+// z MainTick (40_state.scar, kazdy tik - aj mimo boja) AJ z
+// WaitForTargetDestroyed nizsie (aby fungovalo aj pocas boja s NPC, na
+// ktorom item nie je explicitne zaskrtnuty). Zatial len cooldown-itemy -
+// toggle (ON/OFF) polozky su mimo rozsahu, preskakuju sa.
+// -----------------------------------------------------------------------------
+function TryUseTaskItems: boolean;
+var
+  slotIdx, itemIdx, vkKey, taskIdx: integer;
+begin
+  Result := false;
+
+  for slotIdx := 1 to 10 do
+  begin
+    if not IsQBItemCategory(Config.QB.Slots[slotIdx].Category) then
+      Continue;
+
+    if Config.QB.Slots[slotIdx].ItemIdentifier = '' then
+      Continue;
+
+    itemIdx := FindQuickbeltItemIndex(Config.QB.Slots[slotIdx].ItemIdentifier);
+    if itemIdx = 0 then
+      Continue;
+
+    if QuickbeltItems[itemIdx].IsToggle then
+      Continue;
+
+    taskIdx := FindItemTaskIndex(QuickbeltItems[itemIdx].Identifier);
+    if taskIdx = 0 then
+      Continue;
+
+    if not ItemTaskConditionsMet(taskIdx) then
+      Continue;
+
+    if not IsItemReadyToUse(slotIdx, itemIdx) then
+      Continue;
+
+    if slotIdx = 10 then
+      vkKey := VK_KEY_0
+    else
+      vkKey := VK_KEY_0 + slotIdx;
+
+    ActivateItem(vkKey);
+    LastCombatActionTime := GetSystemTime;
+    ItemUsedSinceLastVoodooCheck := true;
+    RegisterItemActivation(slotIdx, itemIdx);
+    RandomWait(Config.Timing.RandomWait);
+    LogInfo('TryUseTaskItems: pouzity item "' + QuickbeltItems[itemIdx].Name +
+            '" (slot ' + IntToStr(slotIdx) + ') - uloha splnena.');
+    Result := true;
   end;
 end;
 
@@ -519,6 +691,7 @@ begin
     end;
 
     TryUseCombatItems(variantName, toggleUsed);
+    TryUseTaskItems;
 
     if currentElapsed >= ignoreFlashUntil then
     begin
@@ -703,16 +876,31 @@ begin
 
       if currentVoodoo > initialVoodoo then
       begin
-        LogInfo('WaitForTargetDestroyed: Voodoo vzrástol (' + IntToStr(initialVoodoo) + 
-                '% -> ' + IntToStr(currentVoodoo) + '%), predèasný E-check...');
-        if not CheckAndContinueAttack then
+        if ItemUsedSinceLastVoodooCheck then
         begin
-          Result := true;
-          Exit;
+          // Narast sposobil vlastny item (napr. Voodoo amulet), nie akcia
+          // ciela - presny priznak namiesto casoveho okna (03.12.2026 -
+          // zjednodusenie po diagnostike, ze Voodoo% stuba len pri pouziti
+          // itemu alebo kludovej regeneracii, nikdy pocas beziaceho boja).
+          LogInfo('WaitForTargetDestroyed: Voodoo vzrástol (' + IntToStr(initialVoodoo) +
+                  '% -> ' + IntToStr(currentVoodoo) + '%), ale pouzili sme item - ignorujem.');
+        end
+        else
+        begin
+          LogInfo('WaitForTargetDestroyed: Voodoo vzrástol (' + IntToStr(initialVoodoo) +
+                  '% -> ' + IntToStr(currentVoodoo) + '%) bez pouzitia itemu - lod musi stat ' +
+                  '(cie¾ màtvy/mimo dosahu) - E-check...');
+          if not CheckAndContinueAttack then
+          begin
+            Result := true;
+            Exit;
+          end;
+          elapsedSinceCheck := 0;
         end;
-        initialVoodoo := GetVoodooPercent;
-        elapsedSinceCheck := 0;
       end;
+
+      initialVoodoo := currentVoodoo;        // rolling baseline - vzdy, aj bez triggeru
+      ItemUsedSinceLastVoodooCheck := false; // reset pre dalsie 5s okno
     end;
 
     if elapsedSinceCheck >= SAFETY_CHECK_INTERVAL then
@@ -750,9 +938,6 @@ var
   useBastion, retryBastion: boolean;
   variantName, retryVariantName: string;
   ammoKey, retryAmmo: integer;
-  moveStartTime, retryStartTime, diagDist: integer;
-  diagLoadout: TTargetLoadout;
-  diagHasLoadout, diagAllowBoard: boolean;
 begin
   Result := false;
   boardingUsed := false;
@@ -760,10 +945,26 @@ begin
   if not FindTarget(targetType, targetX, targetY, isMobile, useBastion, variantName, ammoKey) then
     Exit;   
     
+  // Minimalny prah opravy (03.12.2026) - ak je WhileWorking zapnute, lod
+  // nezacne NOVY utok, kym HP nedosiahne aspon TryBelowPercent. Doteraz to
+  // riesil len FullBeforeAttack (vzdy 100%) - chybal mäkší prah medzi
+  // ForceAtPercent a 100%.
+  if Config.Repair.WhileWorking and (GetShipHpPercent < Config.Repair.TryBelowPercent) then
+  begin
+    LogInfo('EngageTarget: HP pod minimalnym prahom opravy (' + IntToStr(Config.Repair.TryBelowPercent) +
+            '%) - cakam na opravu pred utokom.');
+    repeat
+      IslandCheck;
+      HandleRepair;
+      Wait(500);
+    until GetShipHpPercent >= Config.Repair.TryBelowPercent;
+  end;
+
   if Config.Repair.FullBeforeAttack and (GetShipHpPercent < 100) then
   begin
     LogInfo('EngageTarget: cakam na 100% HP pred utokom (FullBeforeAttack).');
     repeat
+      IslandCheck;
       HandleRepair;
       Wait(500);
     until GetShipHpPercent >= 100;
@@ -803,14 +1004,6 @@ begin
     end;
   end;
 
-  diagHasLoadout := FindTargetLoadout(variantName, diagLoadout);
-  diagAllowBoard := (not diagHasLoadout) or diagLoadout.AllowBoard;
-  diagDist := Round(Sqrt(Sqr(attackX - targetX) + Sqr(attackY - targetY)));
-  LogInfo('EngageTarget: [DIAG] MoveToPoint na [' + IntToStr(attackX) + ',' + IntToStr(attackY) +
-          '], vzdialenost od ciela=' + IntToStr(diagDist) + 'px, AllowBoard=' + IntToStr(Ord(diagAllowBoard)) +
-          ', mobilny=' + IntToStr(Ord(isMobile)) + '.');
-  moveStartTime := GetSystemTime;
-
   MoveToPoint(attackX, attackY);
 
   attackReady := false;
@@ -830,7 +1023,6 @@ begin
     if IsAttackButtonVisible then
     begin
       attackReady := true;
-      LogInfo('EngageTarget: [DIAG] Attack tlacidlo najdene po ' + IntToStr(GetSystemTime - moveStartTime) + 'ms (' + IntToStr(i) + '. pokus, bez re-clicku).');
       Break;
     end;
   end;
@@ -838,8 +1030,6 @@ begin
   if not attackReady then
   begin
     LogWarn('EngageTarget: Attack tlaèidlo nevidno, skúšam re-click cie¾a (loï stojí).');
-    LogInfo('EngageTarget: [DIAG] cakanie pred re-click=' + IntToStr(GetSystemTime - moveStartTime) + 'ms.');
-    retryStartTime := GetSystemTime;
 
     if FindTarget(targetType, retryX, retryY, retryMobile, retryBastion, retryVariantName, retryAmmo) then
     begin
@@ -854,7 +1044,6 @@ begin
         if IsAttackButtonVisible then
         begin
           attackReady := true;
-          LogInfo('EngageTarget: [DIAG] Attack tlacidlo najdene po re-clicku, +' + IntToStr(GetSystemTime - retryStartTime) + 'ms (celkovo ' + IntToStr(GetSystemTime - moveStartTime) + 'ms, ' + IntToStr(i) + '. pokus).');
           Break;
         end;
       end;
@@ -866,9 +1055,32 @@ begin
   if not attackReady then
   begin
     LogWarn('EngageTarget: Attack tlaèidlo nevidno ani po re-clicku - cie¾ mimo dostrelu.');
-    LogInfo('EngageTarget: [DIAG] celkovy cas cakania=' + IntToStr(GetSystemTime - moveStartTime) + 'ms.');
-    Center;
-    Exit;
+
+    // Attack tlacidlo sa nenaslo v ziadnom z 3 stavov ani po re-clicku - moze
+    // ist o skutocne mimo dostrelu, ale rovnako aj o skryty panel (nechceny
+    // klik). Lacna kontrola (rovnaky FindBitmapTol, aky uz robi IsAttackButtonVisible
+    // vyssie) - ak je panel naozaj skryty, znovu ho otvori HNED namiesto
+    // cakania na periodicku kontrolu v MainTick (az PANEL_REOPEN_CHECK_INTERVAL_MS).
+    EnsureAttackPanelOpen;
+    LastPanelCheckTime := ElapsedMs;
+
+    // ZMENA: namiesto okamziteho vzdania sa tohto ciela (ako doteraz) dame
+    // mu este jednu sancu - po znovuotvoreni panelu kratko pockame, nech sa
+    // panel stihne vizualne otvorit, a skusime Attack tlacidlo najst znova.
+    // Ak sa objavi, pokracujeme v utoku na TOMTO cieli namiesto vzdania sa
+    // a cakania na dalsi tik.
+    Wait(500);
+
+    if IsAttackButtonVisible then
+    begin
+      attackReady := true;
+      LogInfo('EngageTarget: Attack tlacidlo najdene po znovuotvoreni panelu - pokracujem v utoku.');
+    end
+    else
+    begin
+      Center;
+      Exit;
+    end;
   end;
 
   Attack;

@@ -73,7 +73,9 @@ type
     ttNPC,
     ttChest,
     ttPlayer,
-    ttGlitzy
+    ttGlitzy,
+    ttCollectible    // NOVE - genericky zbieratelny predmet (napr. Poison Vial), mimo
+                      // Glitzy/Chest - spolocna kategoria pre dalsie podobne itemy neskor
   );
 
   // Konkrétna bitmapa cie¾a - naviazaná na typ, tému a pomenovaný variant
@@ -81,6 +83,12 @@ type
     TargetType: TTargetType;
     VariantName: string;
     EventName: string;
+    AreaName: string;       // NOVE - mapova oblast (napr. "Tropical", "Fenghuang I - Lower")
+                             // pre klasicke (non-event) NPC. NEZAVISLE od MapTheme (to je
+                             // farebny skin mora, nie geograficka oblast) a od EventName
+                             // (tie dve su ortogonalne filtre - AreaName='' = univerzalne,
+                             // zobrazi sa pri kazdom vybere oblasti, pozri DynListFilterCombo
+                             // v 06_configform.scar).
     MapTheme: integer;
     Bitmap: TSCARBitmap;
     Tolerance: integer;
@@ -169,6 +177,19 @@ type
     Slots: array[1..10] of TQuickbeltSlot;
   end;
 
+  // Podmienka "uloha" pre automaticke pouzitie itemu v boji (TryUseCombatItems,
+  // 30_combat.scar) - dalsia vrstva NAD cooldown/AutoUseInCombat. Vsetky
+  // zapnute podmienky musia platit naraz (AND). Max 1 uloha na item (Ulohy
+  // zalozka, 06_configform.scar). Zatial len 2 podmienky, dalsie mozu pribudnut.
+  TItemTask = record
+    ItemIdentifier: string;
+    Enabled: boolean;
+    HPBelowEnabled: boolean;
+    HPBelowPercent: integer;
+    VPBelowEnabled: boolean;
+    VPBelowPercent: integer;
+  end;
+
   // ==========================================================================
   // TARGET LOADOUT — per-NPC/Monster/Loot nastavenia (Fáza A: UI + dáta)
   // ==========================================================================
@@ -179,7 +200,15 @@ type
     AllowBoard: boolean;       // zatia¾ globálne, toto by urobilo per-NPC
     AllowFollow: boolean;      // UI vrstva nad SetMobileVariantEnabled
     AllowBastion: boolean;     // placeholder
-    AmmoSlotIndex: integer;    // 0 = žiadna, 1-10 = index do Config.QB.Slots
+    AmmoIdentifier: string;    // '' = ziadna, inak stabilny Identifier konkretnej
+                                // municie z Quickbeltu (QuickbeltItems[].Identifier).
+                                // Hlada sa v CELOM Quickbelte podla identity pri
+                                // kazdom zobrazeni/pouziti (pozri
+                                // ResolveAmmoIdentifierToVKKey), NIE podla cisla
+                                // slotu ani pozicie - presun tejto municie do ineho
+                                // slotu teda priradenie NPC neodpoji (zmena
+                                // 29.8.2026, nahradza povodne AmmoSlotIndex: integer,
+                                // ktore bolo krehke voci zmene poradia Quickbeltu).
     ItemSlots: array[1..10] of boolean;  // ktoré QB sloty sú aktívne pre toto NPC
   end;
 
@@ -244,6 +273,7 @@ type
     HoursToRun: integer;
     MapTheme: integer;
     AvoidIslands: boolean;
+    ZoomLevel: integer;    // 0-100 v krokoch po 10 (0=max. oddialenie, 100=max. priblizenie) - DetectAllPositions
     SunkRepairChoice: integer;
 
     // Stratégia
@@ -254,6 +284,8 @@ type
     BM: TQuickbeltConfig;        // NOVÉ
     // Quickbelt (munícia, harpúny, itemy, BM - sloty 0-9)
     QB: TQuickbeltSetup;
+    ItemTasks: array[1..20] of TItemTask;  // 20 = MAX_ITEM_TASKS (01_constants.scar) - literal, lebo 00_types.scar sa includuje PRED 01_constants.scar
+    ItemTaskCount: integer;
 
     // Per-NPC/Monster/Loot loadouty
     TargetLoadouts: array[1..60] of TTargetLoadout;

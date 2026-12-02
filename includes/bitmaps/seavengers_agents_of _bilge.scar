@@ -1,0 +1,92 @@
+
+AddTargetBitmap (ttNPC, 'Zenith Zeppelin','Seavengers - Agents of B.I.L.G.E.', 1,
+    'deNqTYGBhYLdN0ohubFp/xTpnErttMgRZZE6oW' +
+    '30xvm8LHAU2rmC3S6lYetoqdzKHXQoQuZTNLlpwjMMuNaJ9XXTXBh6HtPRpeyI' +
+    '71gENhJujl9TRuvG6dEAZXASEYOawg83xr1+aMX0P3BzPivmli09oxjaBUTMQa' +
+    'cQ08rtkFsw7Et6+Rj64UtK3xCZvinPJLHa7ZKA5NnlTpQLKdOJbK5edAQrCzUn' +
+    's39Kw9jIyCm5ZCbQdaCzQnQ1rLrVsuJY/94hdwTSgINCc1Cm72jbdaNt0M7R1N' +
+    'ZdDGsSc1Mm7AHpIe1E=', 75, 0, -35);
+AddTargetBitmap (ttNPC, 'Zenith Zeppelin','Seavengers - Agents of B.I.L.G.E.', 3,
+    'deNqTYGBhUFYTtvNyaV99zDc2FsiGIO+oqJblB' +
+    '7NapsBRfGk9ULx+/g6f2DiImpD07KoZ65RUhVKq29Pqe9S1JQt7F6TVdcENASL' +
+    'nQN/OdaeNbQyQBdHMiS2qKuybDzcnIqe4Zu4We283OLLzctbUk62YvjalpsPMw' +
+    'czIUs8vPjEkLQtijl98gpG1gYOve/2CncGpmcowc3LaprWuPIqMEiuagFrsvV2' +
+    'B7mxdcaRzzcnyaWsCklIg5uR3z+laf6Zr/dmkyhYVDXGIOfldswHYr2mQ', 75, 0, -35);              
+    
+AddTargetBitmap (ttNPC, 'Blast Blimp','Seavengers - Agents of B.I.L.G.E.', 1,
+    'deNqTYGBhCGxemT5tN7tdCrttMpd9avrU3VGd6' +
+    '4HsgrmH2W2T2G2SghqXN667HN253qdmYcG8w46F09itE5yLZ1YtO9O97XbB3EP' +
+    'm6T3s1vFBTSug5oCNiuvdnNC/FWzOEZA5tklN666Ypvey2yQCUf6cQxBzgIjfK' +
+    'U09qj68dXX+3IMgc5pXZkzboxJRpxHT5FA0o23TDYei6TBzkoHm1K+5aJ8/TcK' +
+    'nyCKzv3bVBcfC6ew2Cb7VC+WDykU98jwr5mXN2Asxp2HtFRBac6lowTGXstkcY' +
+    'LfBzEl2LZsDNLx5/dXUSTvz5xwGm5MI9D5QffP6K0Dv6ye2AZ0HAIsfewk=', 75, 35, -30);   
+    
+AddTargetBitmap (ttNPC, 'Blast Blimp','Seavengers - Agents of B.I.L.G.E.', 3,
+    'deNqTYGBhKOiZm1jRqKwmDEQGFtotyw6FZuYB2' +
+    'V3rz0AEq2au842NBTLiy+qzW6dCBPM6Z8UUVQEZ6lqSdXO3+sbGQcxRAcuqaIg' +
+    'CdUUXlJNgjjaKOZZOlg7ebtH5pT2bLjoH+JBmzjyoOW0rjwJRy/KDpZOXA7Woq' +
+    'INUtq44AtFSOYMIc+LiANHgYq0=', 75, 0, -30);
+    
+//modrá    
+AddTargetBitmap (ttNPC, 'Golem','Seavengers - Agents of B.I.L.G.E.', 1,
+    'deNqTYGBhsC+Y3rj2soRPEYddim3+FNfyOe4V8' +
+    '8oWn2S3TUro2xrasordJpHdOgGICuYedi2ZxW4d377pBptVHBC1brgW17MJglT' +
+    'Ca3t23LMtmAY0hx2MHIpmgM1JDm9bE9+7GWSOTaKAc0bVstO2uZOQzenedlspu' +
+    'ILNMhaIOOxTw9rW1K++aJM3VSagTDG02qFoJsQcs4y+5vVXdePbhNyz7fOnNqy' +
+    '5KBdYCnRY++YbQNPYreKypu+J7d6gEFgq4ZUPNIfPNcu3dknlstNN664CUcG8w' +
+    'x5V80Fus032rlnYvP5a7aoLlUtPW2VPgPixYc0lsDnxKmFVKZO2A7nNG64AANy' +
+    'Ad0s=', 100, -15, -35);  
+AddTargetBitmap (ttNPC, 'Golem','Seavengers - Agents of B.I.L.G.E.', 1,
+    'deNqTYGBhqF99yal0DodjhqR/hVvFfCBqXHvZP' +
+    'Hsih0N6w7orot5FHPZpQORWPq9g/lEOu9SozvUBjcvY7VIK5h6J79sCR0kTd6R' +
+    'P28vlmMXhkAFEYj4lcHM6t96WD6mGmOPfsCxj2l5kc9Km7vatXcxumwxGSfop3' +
+    'W2bboS2rVGKqJcLqdaIbYWbU7TwOFC7iHehWlRT2eKTHhXzkc1xLJ5Zs/K8UWq' +
+    '3pF+JRnQj0A2mGROyZx5s2XC9ecO16hXnors2aie0Ac0xSOkunHe0YfUloMmRH' +
+    'ev5XLPg5nDYpQCN8qlZXLPiXOO6y/WrLwIATf18Bg==', 100, -15, -35); 
+//zelená     
+AddTargetBitmap (ttNPC, 'Golem','Seavengers - Agents of B.I.L.G.E.', 2,
+    'deNqTYGBhmLD9hq27g4qKkFuQf1hmbmhGbvf6s' +
+    '8oqQrHF1YXdc4EMZWUhoGx2y+SUqlYgt3bOVmVVIRVVod5NF7NaJkMQULZhwc6' +
+    'o/HIlZUFlMHIJ8IWYE5aZVzFtNdAQkFEqQkV9C2ILq6DmgEU61552DQoAmglBY' +
+    'em5fZsvh6blmNuZmlgZuAb6d68/A9Ru7Wrbs+GcT0ystr6Se2gokO3k7w0xR0l' +
+    'FCIjSG/qAhtu4OxhZ6rkGBwJdEpKWVT1rU9e6M0BUM3tzXFG1kjJIZWBSauPiP' +
+    'c1L9rcsOxSSngPRXjNniyKYYWCuAzSqZfmhtlVH6+ZuBQBj+mbk', 75, -15, -35); 
+//hnedá
+AddTargetBitmap (ttNPC, 'Golem','Seavengers - Agents of B.I.L.G.E.', 3,
+    'deNqTYGBhmLD9hq27g4qKkFuQf1hmbmhGbvf6s' +
+    '8oqQrHF1YXdc4EMZWUhoGx2y+SUqlYgt3bOVmVVIRVVod5NF7NaJkMQULZhwc6' +
+    'o/HIlZUFlMHIJ8IWYE5aZVzFtNdAQkFEqQkV9C2ILq6DmgEU61552DQoAmglBY' +
+    'em5fZsvh6blmNuZmlgZuAb6d68/A9Ru7Wrbs+GcT0ystr6Se2gokO3k7w0xR0l' +
+    'FCIjSG/qAhtu4OxhZ6rkGBwJdEpKWVT1rU9e6M0BUM3tzXFG1kjJIZWBSauPiP' +
+    'c1L9rcsOxSSngPRXjNniyKYYWCuAzSqZfmhtlVH6+ZuBQBj+mbk', 75, -15, -35);
+    
+AddTargetBitmap (ttNPC, 'Flamelet','Seavengers - Agents of B.I.L.G.E.', 1,
+    'deNqTYGBhyJtzyKtmMYdDOjKqXXUBwojt3VK94' +
+    'nxk5wbv2iVgwQwgypi+F6wlQ8A9v2rFOYucyUA21Bz7dA77NBhCmNO384FWfCu' +
+    'QIeieX7PiPEQQw5xJQEGwOYuQDAEhuDld2+6YZ08S9y1xKJ7ZsfU2qjnpAu55e' +
+    'M1JBfoFSHLYpQY0LG/fcrNx7eW4vi0VS09DFGRM2wPRIuCWW7X8nEX2JCAbAOg' +
+    'QbrI=', 55, -15, -35); 
+AddTargetBitmap (ttNPC, 'Flamelet','Seavengers - Agents of B.I.L.G.E.', 3,
+    'deNqTYGBhKJuyIjKvVFlNGBk1Ld2vrCqsrCqU2' +
+    'TShcdGelNrOqLyypiX7lFSFgKiwd15kbgmQoaEr27Bol1dUJJCN35wJ227Yebk' +
+    'AlWnqyQMNJNuc3k0XPSMj9E01ApJSejaeJ9UcoNUQc2KLa7o3nG1beSSzeWLd/' +
+    'G1YzFkINQcAOIZYSg==', 55, -15, -35); 
+    
+AddTargetBitmap (ttNPC, 'Snowflake','Seavengers - Agents of B.I.L.G.E.', 1,
+    'deNrjZ2Bn6Nt53yi9n9MpGxn51i9LmbInZeru9' +
+    's23ypaeNkjthYjnzD5ctuS0Z80S/dReIa9iTuccTuds34Zl9WsuOZbOVotrjev' +
+    'fljhxB1ClZnyHYmRTaPv6sqVnenfcA5LmOVOA6n0blgNNBmvMca1cWLzwONAE7' +
+    '9qlEBFu11yV6OakSTtLFp1EU+xUPj9/3hEgI6RtnZB3CUQQiOyKZjWsvYxLsU/' +
+    '98owZ+82yp8iH1WvEt6VO3QNyHlyxSy6yYu3ErpjerQ1rrzRvuN684VrixJ0K4' +
+    'Q2czrm+DStginPBio9CbAEA/KyDQQ==', 55, 30, -25); 
+AddTargetBitmap (ttNPC, 'Snowflake','Seavengers - Agents of B.I.L.G.E.', 3,
+    'deNqTYGBhUFIVAiJldVFLJ6uctqnVszYqqQhF5' +
+    'Zfndc4CMoAoMCWjbMpKRRWhhPLm7LZpQAYE5XXNjiupAzPmhGcVaukrQIwCIr/' +
+    '4xNblB4GMqAKwOaogc4JSMsqnrAQZnldWPGEJxHCg9tLJK8KzC4GMiNySrNYph' +
+    'b3z3cNDTWyMbNzt87tmZ7dOQTFHFWGOnZdrz8bznhER2vpKnhHh3evP2Xq5AM1' +
+    'xCvCtn78jvaGvdfmhjtUn2lcdAxpiamuM3RwwOzg1q2nJ/uYl+5uW7AtKToe4T' +
+    'c9ErXnpAQBahGCh', 55, 30, -30); 
+        
+
+    
+   

@@ -1,0 +1,10 @@
+// =============================================================================
+// AREA: Ice / Polar Sea (mapy 11-15)
+// Klasicke (non-event) NPC tejto oblasti - zatial prazdne, caka na presun
+// z LoadTargetBitmaps (05_bitmaps.scar) alebo pridanie novych zaznamov.
+//
+// Pouzitie: AddTargetBitmapArea(ttNPC, 'VariantName', 'Ice / Polar',
+//                                0, '<base64>', tolerance, offsetX, offsetY);
+//       alebo AddTargetBitmapDTMArea(ttNPC, 'VariantName', 'Ice / Polar',
+//                                     0, '<dtmString>', offsetX, offsetY);
+// =============================================================================

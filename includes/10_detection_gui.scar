@@ -210,6 +210,29 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
+// Rovnaky vzor ako EnsureAttackPanelOpen vyssie, ale pre Repair tlacidlo -
+// to je na tom istom spolocnom paneli ako Attack tlacidlo, takze ho rovnako
+// moze skryt nechceny klik. Bez tohto by HandleForceRepair (31_repair.scar)
+// zacyklil navzdy, lebo CanStartRepair by navzdy vracal false (27.10.2026).
+// -----------------------------------------------------------------------------
+
+procedure EnsureRepairPanelOpen;
+var x, y: integer;
+begin
+  if not Position.PanelDetected then Exit;
+
+  if FindBitmapTol(x, y, Bmp_UI_CanRepair_Clean, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_UI_CanRepair_Overlay, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_UI_Repairing, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
+     FindBitmapTol(x, y, Bmp_UI_Repaired, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+    Exit;
+
+  LogWarn('EnsureRepairPanelOpen: RepButton NENAJDENE v ziadnom stave - panel je ' +
+          'pravdepodobne skryty, skusam znovuotvorit.');
+  TryReopenPanel;
+end;
+
+// -----------------------------------------------------------------------------
 // BOARDING BUTTON - pozícia ikonky prepadnutia. Skúša oba možné stavy
 // (Default/Visible), keïže pri štarte bota nevieme, v akom stave sa ikonka
 // práve nachádza (rovnaký vzor ako DetectAttackButton). Nekritické (ako
@@ -245,8 +268,11 @@ var x, y: integer;
 begin
   Result := false;
 
-  if FindBitmapTol(x, y, Bmp_HpBar_Normal, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) or
-     FindBitmapTol(x, y, Bmp_HpBar_Critical, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  // Tolerancia zvysena z 20 na 30 (28.11.2026) - pri 20 FindBitmapTol
+  // prestal najst Bmp_HpBar_Normal/Critical (overene rucnym testom
+  // uzivatelom priamo v SCAR Divi - pri 30 uz najde spolahlivo).
+  if FindBitmapTol(x, y, Bmp_HpBar_Normal, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 30) or
+     FindBitmapTol(x, y, Bmp_HpBar_Critical, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 30) then
   begin
     Position.HpBar.x1 := x + 2;
     Position.HpBar.x2 := x + 181;

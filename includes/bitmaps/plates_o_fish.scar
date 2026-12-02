@@ -1,0 +1,33 @@
+// =============================================================================
+// EVENT: Plates O' Fish
+// =============================================================================
+AddTargetBitmap (ttNPC, 'Sal_Monella' ,'Plates O'' Fish', 0,
+    'deNqTYeBiYLcIgSAOi2CDuFqn/H7L9HYZ70wOi' +
+    '1AIkvbOUo8oE3RKUAsrd8ibaJrazmefwGYRCUbRQMRpFWeQ0OxYMMUsrUvSKw8' +
+    'sCJIV98xKmbh14u6HdSvPdWy+WbvinGV6F7tFJBDZ5PT1737gUz2vY/ON3h13Z' +
+    'x99nTxhK5d1PMRAWd/CjCk7u7bcKl9ysn3T9YolJ7WiaiFSEa2rOrfcNEvtFHJ' +
+    'Okw8oTp24vXHtJfnAEqCUTU7/nGNv8mYfME3pUAwq9aqcC+QaJbVBNCb2bymaf' +
+    '1gttJLDMlbWryhv1oHs6XuA4hKeuU3rrgCNhSgDIu2ouumHXriVzoSYOXX/U61' +
+    'IqO3KweUTdj90L5sFZKuElE/Y9cAqsw+u0aVoWvfW22AT6qcfeu5cOA0uJeKe2' +
+    'bD6YmTbakwzZXwLurbe8qyYA2QDAxDkhVn7kdHkfU+AUrqxjUBX2eVMhJsp5JJ' +
+    'Wu+J8TOc6bGYWAkMJYqZdzoQZh144FUxBQ0ApxaCyvh33farnw82U8y8CagysX' +
+    '4zfTMOkNmCUWaT3wDXCEYdlTP7sAyULjoq6Z0FEXEtmTD/4HBIReMwUcc2oXHo' +
+    'aGCniHjkQWR67RPu8SRC2aWonUGXuzP1+NQsi29f07bwf17UeIoXHTCCyyuzt3' +
+    'HyzcumpqI41QFS68BgwuuGuNUhoie/dVDj3UM7MfR5ls/kckuFmJvRuRDYTyPU' +
+    'onw3XqBVVF9K0PH3qzvQpO4MblurFNwEAUzJJyw==', 125, 15, 0);     // modrá 
+AddTargetBitmap (ttNPC, 'Mookfish' ,'Plates O'' Fish', 0, 
+    'deNqTYOBi4LMMl/PMskxpsc/sMYypEXGI4zIN5' +
+    'jIPL5i9P3XCZi6zMCASso01S2oCIj6rSG7zcF7LCNWAQsecPuf8SQZR1byW4Ty' +
+    'WEY45vc3rLndtvtG89vLkfY/KFhwBmxMGNcc0FIgimpd2bblpn9XDYxHBbRHuV' +
+    'jilfeO11vVXGlZf6N91P6p1Bb9NTP2qc2kTNiv758q6p5vE16f0b0IxxyzUt2J' +
+    '27467znkTeCwigeaYJjZN2HU/rHGJrGeGpGuKR/GUqfufeJZOB6oJbVwsbBcjB' +
+    'EZ8lhFAxGUG8lfaxC3uxVP7dtxzLZjEbx3JYx4ONCe6bVXLussy7unc5mEQlDd' +
+    'jT9HcA4Wz903e+yhryvag2vmWqW1iTglAM4HqC+ceyJ+5B2h1QM1cQdtokDkW4' +
+    'UA/Fs09VDzvEDCUwCiMxzIyqnUlMGSUgkqiWpdXLTk+ac+jmUdeZkzeKuGcCAz' +
+    't4nkHW9ZfBnI7N9+wSG3ltYqCIKB4/qy9og5xovZxImAU3bqiY+N1drsUdtskD' +
+    'ps4hYACYIhNO/AMaI6Ua3LpgsPZ03boR1VWLTlRufSEXlSlhEsSEGVN3VG5+AR' +
+    'QDdAooHVAc1L7NzWuPm+RPYEDaBQY2eZNmrL/KZ9NLMQ9mVO2ARnWae09224Dz' +
+    'VTwzgCa41c5a/rBZ7YZ3fz2CZw28ZoRVa0brib2bOjbeT9v9sHglpURHWvrVl/' +
+    'MmL4PZKZNYv7cQymTtnFYxQKRZ9ms2UdfBzYs4bRJEPPIyZ6xt2XDtZCWVYENy' +
+    '8oXn6pZcU4jusEqZ3JMz6bsmfuzpu/1qV0k5lMEcVt839bYnk3stskQFNOzMaF' +
+    '/q23eFCBbyr80sHF5zqwD+XMOR3auUwmvBQoCAOUTKuE=', 125, 0, -10);  

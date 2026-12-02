@@ -31,6 +31,8 @@ procedure DetectAllPositions;
 var
   ok: boolean;
 begin
+  LoadZoomRangeTable;   // policko->pixel tabulka pre vsetky Config.ZoomLevel stupne (14_zoom_control.scar)
+
   LogInfo('Zaèínam detekciu GUI prvkov...');
   ok := true;
 
@@ -53,9 +55,14 @@ begin
 
   CalibrateZoomTrack;
   if Position.ZoomCalibrated then
-    SetZoomLevel(100)
+    SetZoomLevel(Config.ZoomLevel)   // nastavene v Hlavne zalozke (predvolene 100 = max. priblizenie)
   else
     LogWarn('DetectAllPositions: kalibracia zoomu zlyhala - truhlickova mapa bude bez farebnej detekcie fungovat menej spolahlivo.');
+
+  // Cisty baseline pre HandleRepair (31_repair.scar) - detekcia "HP realne
+  // rastie = oprava bezi", aj ked sa Bmp_UI_Repairing bitmapa docasne
+  // nenajde (03.12.2026).
+  LastRepairCheckHp := GetShipHpPercent;
 
   LogInfo('Vsetky pozicie uspesne detekovane.');
 end;

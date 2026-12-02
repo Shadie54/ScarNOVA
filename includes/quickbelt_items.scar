@@ -11,7 +11,7 @@ type
     Name: string;          // zobrazovaný názov, napr. 'Flare'
     Identifier: string;    // interný identifikátor, napr. 'Flare_ammunition'
     Category: TQuickbeltCategory;
-    IconPath: string;      // cesta k ikonke (napr. 'includes\icons\Swiftstone.jpg'), '' = zatial ziadna
+    IconPath: string;      // cesta k ikonke (napr. 'includes\icons\items\Swiftstone.jpg'), '' = zatial ziadna
     Stats: string;         // kratky popis efektu (anglicky, in-game hover) - tooltip v ikonkovom vybere
     CooldownMs: integer;   // fixny cooldown v ms; 0 = neoverene (pouzije sa ITEM_UNKNOWN_COOLDOWN_MS
                             // fallback), -1 = overene ze naozaj ziadny cooldown (pozri Description)
@@ -20,6 +20,12 @@ type
     IsToggle: boolean;        // true = ON/OFF item bez cooldownu (stlac raz za suboj, nikdy znova -
                                // druhy stlacenie by ho VYPLO namiesto obnovilo)
     Description: string;   // funkcny popis (efekt, trvanie, cooldown) - zdroj: seafight_action_items.md
+    MaxStacks: integer;       // stackovatelny item (napr. Eye of Precision) - kolko stackov max drzi
+                               // sucasne; 1 = nestackovatelny (default, vsetky ostatne itemy)
+    DurationMs: integer;      // ako dlho trva efekt itemu od posledneho pouzitia (kazde pouzitie
+                               // trvanie resetuje) - relevantne len ak MaxStacks > 1. Nestackovatelne
+                               // itemy s vlastnou duration (napr. Bloodlust) ju nepotrebuju samostatne -
+                               // maju CooldownMs == realna duration (nedaju sa aj tak pouzit skor).
   end;
 
 var
@@ -43,6 +49,8 @@ begin
   QuickbeltItems[QuickbeltItemCount].AutoUseInCombat := true;
   QuickbeltItems[QuickbeltItemCount].IsToggle := false;
   QuickbeltItems[QuickbeltItemCount].Description := '';
+  QuickbeltItems[QuickbeltItemCount].MaxStacks := 1;
+  QuickbeltItems[QuickbeltItemCount].DurationMs := 0;
 end;
 
 // -----------------------------------------------------------------------------
@@ -64,6 +72,27 @@ begin
     end;
   end;
   LogWarn('SetItemMeta: identifikator "' + identifier + '" nebol najdeny v QuickbeltItems.');
+end;
+
+// -----------------------------------------------------------------------------
+// Doplni stackovacie udaje (MaxStacks, DurationMs) k uz pridanemu itemu -
+// rovnaky vzor ako SetItemMeta. Volaj len pre itemy, ktore realne stackuju
+// (napr. Eye of Precision: 5 stackov, kazdy dalsi stack/pouzitie resetuje
+// 60s trvanie). Ostatne itemy zostavaju na default MaxStacks=1 (AddQuickbeltItem).
+// -----------------------------------------------------------------------------
+procedure SetItemStacking(identifier: string; maxStacks, durationMs: integer);
+var i: integer;
+begin
+  for i := 1 to QuickbeltItemCount do
+  begin
+    if QuickbeltItems[i].Identifier = identifier then
+    begin
+      QuickbeltItems[i].MaxStacks := maxStacks;
+      QuickbeltItems[i].DurationMs := durationMs;
+      Exit;
+    end;
+  end;
+  LogWarn('SetItemStacking: identifikator "' + identifier + '" nebol najdeny v QuickbeltItems.');
 end;
 
 // -----------------------------------------------------------------------------
@@ -102,6 +131,25 @@ begin
   for i := 1 to QuickbeltItemCount do
   begin
     if QuickbeltItems[i].Identifier = identifier then
+    begin
+      Result := i;
+      Exit;
+    end;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Ako FindQuickbeltItemIndex, ale hlada podla zobrazovaneho Name namiesto
+// Identifier - pouziva Ulohy zalozka (06_configform.scar) pri parovani
+// vybranej polozky v comboboxe (ktory zobrazuje Name) spat na Identifier.
+// -----------------------------------------------------------------------------
+function FindQuickbeltItemIndexByName(name: string): integer;
+var i: integer;
+begin
+  Result := 0;
+  for i := 1 to QuickbeltItemCount do
+  begin
+    if QuickbeltItems[i].Name = name then
     begin
       Result := i;
       Exit;
@@ -203,6 +251,13 @@ begin
   AddQuickbeltItem('Pyre', 'Pyre_ammunition', qcAmmo);
   AddQuickbeltItem('Hollow', 'Hollow_ammunition', qcAmmo);
   AddQuickbeltItem('Repair Lvl 1', 'Repair_Lvl_1_ammunition', qcAmmo);
+
+  // Tieto 3 nie su na spominanom screenshote (pouzivatel ich uz nema, minul ich),
+  // takze presna in-game pozicia v ramci stlpcov qcAmmo nie je overena - pridane
+  // na koniec zoznamu (29.8.2026). Ak sa niekedy potvrdi realna pozicia, presunut.
+  AddQuickbeltItem('Hardboiled', 'Hardboiled_ammunition', qcAmmo);
+  AddQuickbeltItem('Ice', 'Ice_ammunition', qcAmmo);
+  AddQuickbeltItem('Voodoo Doom', 'Voodoo_Doom_ammunition', qcAmmo);
 
   // ===== HARPOON =====
   AddQuickbeltItem('Lava Harpoons', 'Lava_Harpoons_harpoon', qcHarpoon);
@@ -376,6 +431,7 @@ begin
   SetItemMeta('Layered_Armour_Plate_item', 0, '+50% Damage Prevention vs Players, +25% Elite ammunition prevention. Trvanie: aktivovane. Cooldown: spotreba podla zasahov. (Spotrebne mnozstvo, nie casovy cooldown - CooldownMs=0 je zamerne, potrebuje inu logiku v Kroku 3.)');
   SetItemMeta('Taureau_Talisman_item', 0, '+200 000 VP. Trvanie: okamzite. Cooldown: zdielany s Taureau Amulet (VP amulet skupina) - potvrdene pouzivatelom, zatial nemodelovane, CooldownMs=0 je docasny placeholder.');
   SetItemMeta('Eye_of_Precision_item', 10000, '+2% Critical Hit Probability. Trvanie: 1 min. Cooldown: 10 s.');
+  SetItemStacking('Eye_of_Precision_item', 5, 60000);  // 5 stackov, kazdy pouzitim reset 60s trvania
   SetItemMeta('Battlepoint_Booster_item', 3600000, '+2 Battle Points za kill. Trvanie: 1 h, potom znova ready (potvrdene pouzivatelom).');
   SetItemMeta('Coated_Armor_Plates_item', 0, '+5% Dodge Chance. Trvanie: aktivovane. Cooldown: spotreba pri utoku. (Spotrebne mnozstvo, nie casovy cooldown - CooldownMs=0 je zamerne, potrebuje inu logiku v Kroku 3.)');
   SetItemMeta('Voodoo_Pact_item', 300000, '-200 000 HP, +250 000 VP. Trvanie: okamzite. Cooldown: 5 min.');
@@ -402,47 +458,57 @@ begin
  
 
   // ===== DISPLAY (IconPath + Stats) - zdroj: in-game screenshoty (poradie panelov),
-  // stav k 22.8.2026. IconPath sa vyplna len pre itemy, ktore uz maju zodpovedajuci
-  // .jpg v includes\icons\ (nazov suboru = Name + '.jpg'); ak subor chyba, zostava
-  // '' a picker danu ikonku jednoducho preskoci (viz SetItemDisplay).
+  // stav k 29.8.2026 (aktualizovane po roztriedeni ikoniek do podpriecinkov 29.8.2026).
+  // IconPath sa vyplna len pre itemy, ktore uz maju zodpovedajuci .jpg v prislusnom
+  // podpriecinku (includes\icons\ammunition\, includes\icons\items\ alebo
+  // includes\icons\bonus maps\, podla kategorie; nazov suboru = Name + '.jpg', s
+  // vynimkou 'Repair Lvl 1' -> Repair.jpg). Ak subor chyba, IconPath zostava '' a picker
+  // danu ikonku jednoducho preskoci (viz SetItemDisplay).
 
   // --- AMMO ---
   SetItemDisplay('Titan_Soul_Eater_ammunition', '', 'Damage 120');
   SetItemDisplay('Titan_Confetti_ammunition', '', 'Damage 150');
   SetItemDisplay('Titan_Flare_ammunition', '', 'Damage 140');
-  SetItemDisplay('Lava_ammunition', '', 'Damage 250');
-  SetItemDisplay('Depth_Charge_ammunition', '', 'Damage 250');
-  SetItemDisplay('Crystal_Rounds_ammunition', '', 'Damage 125');
-  SetItemDisplay('Bloodfyre_ammunition', '', 'Damage 120');
-  SetItemDisplay('Marauder_ammunition', '', 'Damage n/a');
-  SetItemDisplay('Rift_ammunition', '', 'Damage 90');
-  SetItemDisplay('Upgraded_Soccer_ammunition', '', 'Damage 120');
-  SetItemDisplay('Aer_ammunition', '', 'Damage 100');
-  SetItemDisplay('Aqua_ammunition', '', 'Damage 100');
-  SetItemDisplay('Ignis_ammunition', '', 'Damage 100');
-  SetItemDisplay('Terra_ammunition', '', 'Damage 100');
-  SetItemDisplay('Voodoo_Blast_ammunition', '', 'Damage 80');
-  SetItemDisplay('Upgraded_Shrapnel_ammunition', '', 'Damage 95');
-  SetItemDisplay('Burning_Ice_ammunition', '', 'Damage 90');
-  SetItemDisplay('Confetti_ammunition', '', 'Damage 90');
-  SetItemDisplay('Heartbreaker_ammunition', '', 'Damage 90');
-  SetItemDisplay('Shrapnel_ammunition', '', 'Damage 85');
-  SetItemDisplay('Scrap_ammunition', '', 'Damage 80');
-  SetItemDisplay('Upgraded_Explosive_ammunition', '', 'Damage 80');
-  SetItemDisplay('Explosive_ammunition', '', 'Damage 75');
-  SetItemDisplay('Flare_ammunition', '', 'Damage 75');
-  SetItemDisplay('Pumpkin_ammunition', '', 'Damage 80');
-  SetItemDisplay('Reinforced_Explosive_ammunition', '', 'Damage 80');
-  SetItemDisplay('Shell_Shock_ammunition', '', 'Damage 75');
-  SetItemDisplay('Snow_ammunition', '', 'Damage 75');
-  SetItemDisplay('Soccer_ammunition', '', 'Damage 75');
-  SetItemDisplay('Voodoo_ammunition', '', 'Damage 75');
-  SetItemDisplay('Kraken_Poison_ammunition', '', 'Damage 60');
-  SetItemDisplay('Skull_ammunition', '', 'Damage 60');
-  SetItemDisplay('Soul_Eater_ammunition', '', 'Damage 60');
-  SetItemDisplay('Pyre_ammunition', '', 'Damage 50');
+  SetItemDisplay('Lava_ammunition', 'includes\icons\ammunition\Lava.jpg', 'Damage 250');
+  SetItemDisplay('Depth_Charge_ammunition', 'includes\icons\ammunition\Depth Charge.jpg', 'Damage 250');
+  SetItemDisplay('Crystal_Rounds_ammunition', 'includes\icons\ammunition\Crystal Rounds.jpg', 'Damage 125');
+  SetItemDisplay('Bloodfyre_ammunition', 'includes\icons\ammunition\Bloodfyre.jpg', 'Damage 120');
+  SetItemDisplay('Marauder_ammunition', 'includes\icons\ammunition\Marauder.jpg', 'Damage 120');
+  SetItemDisplay('Rift_ammunition', 'includes\icons\ammunition\Rift.jpg', 'Damage 120');
+  SetItemDisplay('Upgraded_Soccer_ammunition', 'includes\icons\ammunition\Upgraded Soccer.jpg', 'Damage 120');
+  SetItemDisplay('Aer_ammunition', 'includes\icons\ammunition\Aer.jpg', 'Damage 100');
+  SetItemDisplay('Aqua_ammunition', 'includes\icons\ammunition\Aqua.jpg', 'Damage 100');
+  SetItemDisplay('Ignis_ammunition', 'includes\icons\ammunition\Ignis.jpg', 'Damage 100');
+  SetItemDisplay('Terra_ammunition', 'includes\icons\ammunition\Terra.jpg', 'Damage 100');
+  SetItemDisplay('Voodoo_Blast_ammunition', 'includes\icons\ammunition\Voodoo Blast.jpg', 'Damage 100');
+  SetItemDisplay('Upgraded_Shrapnel_ammunition', 'includes\icons\ammunition\Upgraded Shrapnel.jpg', 'Damage 95');
+  SetItemDisplay('Burning_Ice_ammunition', 'includes\icons\ammunition\Burning Ice.jpg', 'Damage 90');
+  SetItemDisplay('Confetti_ammunition', 'includes\icons\ammunition\Confetti.jpg', 'Damage 90');
+  SetItemDisplay('Heartbreaker_ammunition', 'includes\icons\ammunition\Heartbreaker.jpg', 'Damage 90');
+  SetItemDisplay('Shrapnel_ammunition', 'includes\icons\ammunition\Shrapnel.jpg', 'Damage 85');
+  SetItemDisplay('Scrap_ammunition', 'includes\icons\ammunition\Scrap.jpg', 'Damage 80');
+  SetItemDisplay('Upgraded_Explosive_ammunition', 'includes\icons\ammunition\Upgraded Explosive.jpg', 'Damage 80');
+  SetItemDisplay('Explosive_ammunition', 'includes\icons\ammunition\Explosive.jpg', 'Damage 75');
+  SetItemDisplay('Flare_ammunition', 'includes\icons\ammunition\Flare.jpg', 'Damage 75');
+  SetItemDisplay('Pumpkin_ammunition', 'includes\icons\ammunition\Pumpkin.jpg', 'Damage 75');
+  SetItemDisplay('Reinforced_Explosive_ammunition', 'includes\icons\ammunition\Reinforced Explosive.jpg', 'Damage 75');
+  SetItemDisplay('Shell_Shock_ammunition', 'includes\icons\ammunition\Shell Shock.jpg', 'Damage 75');
+  SetItemDisplay('Snow_ammunition', 'includes\icons\ammunition\Snow.jpg', 'Damage 75');
+  SetItemDisplay('Soccer_ammunition', 'includes\icons\ammunition\Soccer.jpg', 'Damage 75');
+  SetItemDisplay('Voodoo_ammunition', 'includes\icons\ammunition\Voodoo.jpg', 'Damage 75');
+  SetItemDisplay('Kraken_Poison_ammunition', 'includes\icons\ammunition\Kraken Poison.jpg', 'Damage 60');
+  SetItemDisplay('Skull_ammunition', 'includes\icons\ammunition\Skull.jpg', 'Damage 60');
+  SetItemDisplay('Soul_Eater_ammunition', 'includes\icons\ammunition\Soul Eater.jpg', 'Damage 60');
+  SetItemDisplay('Pyre_ammunition', 'includes\icons\ammunition\Pyre.jpg', 'Damage 50');
   SetItemDisplay('Hollow_ammunition', '', 'Damage 20');
-  SetItemDisplay('Repair_Lvl_1_ammunition', '', 'Damage 0');
+  SetItemDisplay('Repair_Lvl_1_ammunition', 'includes\icons\ammunition\Repair.jpg', 'Damage 0');
+
+  // Hardboiled/Ice/Voodoo Doom - Stats obsahuje len zakladny Damage (rovnaky vzor
+  // ako ostatna municia); dodatocna mechanika (mimo skopu Stats/tooltip) je len ako
+  // poznamka - ak ju bude treba niekedy pouzit v logike, treba pridat nove polia.
+  SetItemDisplay('Hardboiled_ammunition', 'includes\icons\ammunition\Hardboiled.jpg', 'Damage 120'); // + Critical Hit Probability +6%
+  SetItemDisplay('Ice_ammunition', 'includes\icons\ammunition\Ice.jpg', 'Damage 120'); // + DoT 10 dmg x3 tick / 4s interval, Negative Effect Probability +5%
+  SetItemDisplay('Voodoo_Doom_ammunition', 'includes\icons\ammunition\Voodoo Doom.jpg', 'Damage 50'); // + Impact Damage 75; sucasne poskodzuje Voodoo Shield aj HP
 
   // --- HARPOON ---
   SetItemDisplay('Lava_Harpoons_harpoon', '', 'Damage 2000');
@@ -450,88 +516,88 @@ begin
   SetItemDisplay('Steel_Harpoons_harpoon', '', 'Damage 500');
 
   // --- USE ON OTHERS ---
-  SetItemDisplay('Lionsfire_item', 'includes\icons\Lion''s Fire.jpg', 'Extra faction damage');
-  SetItemDisplay('Dragonfire_item', 'includes\icons\Dragonfire.jpg', 'Much damage with short range');
-  SetItemDisplay('Dragonfire_Level_2_item', 'includes\icons\Dragonfire Level 2.jpg', 'More damage with increased range');
-  SetItemDisplay('Dragonfire_Level_3_item', 'includes\icons\Dragonfire Level 3.jpg', 'Rocket damage');
-  SetItemDisplay('Elmos_Fire_item', 'includes\icons\Elmo''s Fire.jpg', 'Slows the target.');
-  SetItemDisplay('Chilling_Touch_item', 'includes\icons\Chilling Touch.jpg', 'First thing to do in combat!');
-  SetItemDisplay('Smoke_bomb_item', 'includes\icons\Smoke bomb.jpg', 'Temporarily immobilizes your enemies.');
-  SetItemDisplay('Brothers_in_Arms_item', 'includes\icons\Brothers in Arms.jpg', 'Reinforces your friends.');
-  SetItemDisplay('Companion_of_Mercy_item', 'includes\icons\Companion of Mercy.jpg', 'Stand together!');
-  SetItemDisplay('Asklepios_Talent_item', 'includes\icons\Asklepios'' Talent.jpg', 'Heals other players.');
-  SetItemDisplay('Asklepios_Touch_item', 'includes\icons\Asklepios'' Touch.jpg', 'Heal others!');     
-  SetItemDisplay('Asklepios_Gift_item','includes\icons\Asklepios'' Gift.jpg' , 'Heal others!');
-  SetItemDisplay('Asklepios_Curse_item', 'includes\icons\Asklepios'' Curse.jpg', 'Restores Voodoo Points to target');
+  SetItemDisplay('Lionsfire_item', 'includes\icons\items\Lion''s Fire.jpg', 'Extra faction damage');
+  SetItemDisplay('Dragonfire_item', 'includes\icons\items\Dragonfire.jpg', 'Much damage with short range');
+  SetItemDisplay('Dragonfire_Level_2_item', 'includes\icons\items\Dragonfire Level 2.jpg', 'More damage with increased range');
+  SetItemDisplay('Dragonfire_Level_3_item', 'includes\icons\items\Dragonfire Level 3.jpg', 'Rocket damage');
+  SetItemDisplay('Elmos_Fire_item', 'includes\icons\items\Elmo''s Fire.jpg', 'Slows the target.');
+  SetItemDisplay('Chilling_Touch_item', 'includes\icons\items\Chilling Touch.jpg', 'First thing to do in combat!');
+  SetItemDisplay('Smoke_bomb_item', 'includes\icons\items\Smoke bomb.jpg', 'Temporarily immobilizes your enemies.');
+  SetItemDisplay('Brothers_in_Arms_item', 'includes\icons\items\Brothers in Arms.jpg', 'Reinforces your friends.');
+  SetItemDisplay('Companion_of_Mercy_item', 'includes\icons\items\Companion of Mercy.jpg', 'Stand together!');
+  SetItemDisplay('Asklepios_Talent_item', 'includes\icons\items\Asklepios'' Talent.jpg', 'Heals other players.');
+  SetItemDisplay('Asklepios_Touch_item', 'includes\icons\items\Asklepios'' Touch.jpg', 'Heal others!');     
+  SetItemDisplay('Asklepios_Gift_item','includes\icons\items\Asklepios'' Gift.jpg' , 'Heal others!');
+  SetItemDisplay('Asklepios_Curse_item', 'includes\icons\items\Asklepios'' Curse.jpg', 'Restores Voodoo Points to target');
   SetItemDisplay('Staff_of_the_Jester_item', '', 'Changes target appearance to a random design.');
   SetItemDisplay('Staff_of_the_Trickster_item', '', 'Shifts target element stats (Speed/Hit/Crit/Damage Prevention).');
   SetItemDisplay('Scorpions_Mark_item', '', 'Spawns an NPC/portal that generates extra NPC waves.');
   SetItemDisplay('Serpents_Mark_item', '', 'Spawns an NPC/portal with waves of NPCs.');
 
   // --- USE ON SELF ---
-  SetItemDisplay('Volatile_Aura_of_Protection_item', 'includes\icons\Volatile Aura of Protection.jpg', 'Protects you from PvP');
-  SetItemDisplay('Black_gunpowder_item', 'includes\icons\Black gunpowder.jpg', '+10% hit chance.');
-  SetItemDisplay('Dragon_Powder_item', 'includes\icons\Dragon Powder.jpg', 'Increases the inflicted damage of your cannons.');
-  SetItemDisplay('Cobalt_Gunpowder_item', 'includes\icons\Cobalt Gunpowder.jpg', 'Increases your target''s reload time and lowers their speed.');
-  SetItemDisplay('Agwes_Armor_Plates_item', 'includes\icons\Agwe''s Armor Plates.jpg', '10% less damage received by attacks.');
-  SetItemDisplay('Lions_Bulwark_item', 'includes\icons\Lion''s Bulwark.jpg', 'Extra faction protection');
-  SetItemDisplay('Super_armor_plates_item', 'includes\icons\Super armor plates.jpg', '10% less damage by attacks.');
-  SetItemDisplay('Layered_Armour_Plate_item', 'includes\icons\Layered Armour Plate.jpg', 'PvP only - other Captains curse as it soaks up some damage!');
-  SetItemDisplay('Coated_Armor_Plates_item', 'includes\icons\Coated Armor Plates.jpg', 'Increases Dodge Chance by 5%!');
-  SetItemDisplay('Tritons_Benevolence_item', 'includes\icons\Triton''s Benevolence.jpg', 'Heal 75,000 HP');
-  SetItemDisplay('Tritons_Crown_item', 'includes\icons\Triton''s Crown.jpg', 'Heal 112,500 HP');
-  SetItemDisplay('Poseidons_Crown_item', 'includes\icons\Poseidon''s Crown.jpg', 'Heals you for 150,000 HP');
-  SetItemDisplay('Poseidons_Circlet_item', 'includes\icons\Poseidon''s Circlet.jpg', 'Heals you for 250,000 HP');
+  SetItemDisplay('Volatile_Aura_of_Protection_item', 'includes\icons\items\Volatile Aura of Protection.jpg', 'Protects you from PvP');
+  SetItemDisplay('Black_gunpowder_item', 'includes\icons\items\Black gunpowder.jpg', '+10% hit chance.');
+  SetItemDisplay('Dragon_Powder_item', 'includes\icons\items\Dragon Powder.jpg', 'Increases the inflicted damage of your cannons.');
+  SetItemDisplay('Cobalt_Gunpowder_item', 'includes\icons\items\Cobalt Gunpowder.jpg', 'Increases your target''s reload time and lowers their speed.');
+  SetItemDisplay('Agwes_Armor_Plates_item', 'includes\icons\items\Agwe''s Armor Plates.jpg', '10% less damage received by attacks.');
+  SetItemDisplay('Lions_Bulwark_item', 'includes\icons\items\Lion''s Bulwark.jpg', 'Extra faction protection');
+  SetItemDisplay('Super_armor_plates_item', 'includes\icons\items\Super armor plates.jpg', '10% less damage by attacks.');
+  SetItemDisplay('Layered_Armour_Plate_item', 'includes\icons\items\Layered Armour Plate.jpg', 'PvP only - other Captains curse as it soaks up some damage!');
+  SetItemDisplay('Coated_Armor_Plates_item', 'includes\icons\items\Coated Armor Plates.jpg', 'Increases Dodge Chance by 5%!');
+  SetItemDisplay('Tritons_Benevolence_item', 'includes\icons\items\Triton''s Benevolence.jpg', 'Heal 75,000 HP');
+  SetItemDisplay('Tritons_Crown_item', 'includes\icons\items\Triton''s Crown.jpg', 'Heal 112,500 HP');
+  SetItemDisplay('Poseidons_Crown_item', 'includes\icons\items\Poseidon''s Crown.jpg', 'Heals you for 150,000 HP');
+  SetItemDisplay('Poseidons_Circlet_item', 'includes\icons\items\Poseidon''s Circlet.jpg', 'Heals you for 250,000 HP');
   SetItemDisplay('Blood_Pact_item', '', 'Transforms VP into HP.');
-  SetItemDisplay('Legba_Amulet_item', 'includes\icons\Legba Amulet.jpg', 'Gives you 75,000 VP once.');
-  SetItemDisplay('Simbi_Amulet_item', 'includes\icons\Simbi Amulet.jpg', 'Gives you 112,500 VP once.');
-  SetItemDisplay('Taureau_Amulet_item', 'includes\icons\Taureau Amulet.jpg', 'Heals you for 150,000 VP');
-  SetItemDisplay('Taureau_Talisman_item', 'includes\icons\Taureau Talisman.jpg', 'Heals you for 200,000 VP');
+  SetItemDisplay('Legba_Amulet_item', 'includes\icons\items\Legba Amulet.jpg', 'Gives you 75,000 VP once.');
+  SetItemDisplay('Simbi_Amulet_item', 'includes\icons\items\Simbi Amulet.jpg', 'Gives you 112,500 VP once.');
+  SetItemDisplay('Taureau_Amulet_item', 'includes\icons\items\Taureau Amulet.jpg', 'Heals you for 150,000 VP');
+  SetItemDisplay('Taureau_Talisman_item', 'includes\icons\items\Taureau Talisman.jpg', 'Heals you for 200,000 VP');
   SetItemDisplay('Voodoo_Pact_item', '', 'Transforms HP into VP.');
-  SetItemDisplay('Ogouns_Battle_Blessing_item', 'includes\icons\Ogoun''s Battle Blessing.jpg', 'Overload your VP-shield');
-  SetItemDisplay('Swiftstone_item', 'includes\icons\Swiftstone.jpg', 'Increases your speed.');
-  SetItemDisplay('Stone_of_Storms_item', 'includes\icons\Stone of Storms.jpg', 'Increases your speed.');
-  SetItemDisplay('Pumpkin_Power_item', 'includes\icons\Pumpkin Power.jpg', 'Increases your speed.');
-  SetItemDisplay('Stormforce_item', 'includes\icons\Stormforce.jpg', 'Increases your speed.');
-  SetItemDisplay('Hailstorm_item', 'includes\icons\Hailstorm.jpg', '+10% hit probability.');
-  SetItemDisplay('Windstorm_item', 'includes\icons\Windstorm.jpg', '+33% cannon range.');
-  SetItemDisplay('Thunderstorm_item', 'includes\icons\Thunderstorm.jpg', 'Increased First Shot and Cannon Range.');
-  SetItemDisplay('Eye_of_Precision_item', 'includes\icons\Eye of Precision.jpg', 'Increases the probability of critical hits.');
-  SetItemDisplay('Bloodlust_item', 'includes\icons\Bloodlust.jpg', 'Massive damage to your foes, but to your ship too');
-  SetItemDisplay('Recklessness_item', 'includes\icons\Recklessness.jpg', 'SMASH.');
-  SetItemDisplay('The_Hour_Glass_item', 'includes\icons\The Hour Glass.jpg', 'Reset cooldowns & buff yourself');
-  SetItemDisplay('The_Sands_of_Time_item', 'includes\icons\The Sands of Time.jpg', 'Bends time in your favour.');
-  SetItemDisplay('Unstoppable_item', 'includes\icons\Unstoppable.jpg', 'Liberates you from all control effects.');
-  SetItemDisplay('Blood_of_the_Inya_item', 'includes\icons\Blood of the Inya.jpg', 'Expels debuffs & gives immunity');
-  SetItemDisplay('Light_of_Tortuga_item', 'includes\icons\Light of Tortuga.jpg', 'Buffs your ship the more damage you take');
-  SetItemDisplay('Torpedo_Dodge_item', 'includes\icons\Torpedo Dodge.jpg', 'Counters torpedoes');
+  SetItemDisplay('Ogouns_Battle_Blessing_item', 'includes\icons\items\Ogoun''s Battle Blessing.jpg', 'Overload your VP-shield');
+  SetItemDisplay('Swiftstone_item', 'includes\icons\items\Swiftstone.jpg', 'Increases your speed.');
+  SetItemDisplay('Stone_of_Storms_item', 'includes\icons\items\Stone of Storms.jpg', 'Increases your speed.');
+  SetItemDisplay('Pumpkin_Power_item', 'includes\icons\items\Pumpkin Power.jpg', 'Increases your speed.');
+  SetItemDisplay('Stormforce_item', 'includes\icons\items\Stormforce.jpg', 'Increases your speed.');
+  SetItemDisplay('Hailstorm_item', 'includes\icons\items\Hailstorm.jpg', '+10% hit probability.');
+  SetItemDisplay('Windstorm_item', 'includes\icons\items\Windstorm.jpg', '+33% cannon range.');
+  SetItemDisplay('Thunderstorm_item', 'includes\icons\items\Thunderstorm.jpg', 'Increased First Shot and Cannon Range.');
+  SetItemDisplay('Eye_of_Precision_item', 'includes\icons\items\Eye of Precision.jpg', 'Increases the probability of critical hits.');
+  SetItemDisplay('Bloodlust_item', 'includes\icons\items\Bloodlust.jpg', 'Massive damage to your foes, but to your ship too');
+  SetItemDisplay('Recklessness_item', 'includes\icons\items\Recklessness.jpg', 'SMASH.');
+  SetItemDisplay('The_Hour_Glass_item', 'includes\icons\items\The Hour Glass.jpg', 'Reset cooldowns & buff yourself');
+  SetItemDisplay('The_Sands_of_Time_item', 'includes\icons\items\The Sands of Time.jpg', 'Bends time in your favour.');
+  SetItemDisplay('Unstoppable_item', 'includes\icons\items\Unstoppable.jpg', 'Liberates you from all control effects.');
+  SetItemDisplay('Blood_of_the_Inya_item', 'includes\icons\items\Blood of the Inya.jpg', 'Expels debuffs & gives immunity');
+  SetItemDisplay('Light_of_Tortuga_item', 'includes\icons\items\Light of Tortuga.jpg', 'Buffs your ship the more damage you take');
+  SetItemDisplay('Torpedo_Dodge_item', 'includes\icons\items\Torpedo Dodge.jpg', 'Counters torpedoes');
   SetItemDisplay('Blackfire_item', '', 'Removes breach with highest stack.');
-  SetItemDisplay('Battlepoint_Booster_item', 'includes\icons\Battlepoint Booster.jpg', 'Increases the amount of battle points earned!');
-  SetItemDisplay('Camofire_item', 'includes\icons\Camofire.jpg', 'Burning ship camouflage');
-  SetItemDisplay('Seers_Vision_item', 'includes\icons\Seer''s Vision.jpg', 'Shows cannon weight, range and points');
-  SetItemDisplay('Snowman_item', 'includes\icons\Snowman.jpg', 'Increases your EXP rewards.');
-  SetItemDisplay('Surgeons_Visage_item', 'includes\icons\Surgeon''s Visage.jpg', 'PvP Plague Infect');
+  SetItemDisplay('Battlepoint_Booster_item', 'includes\icons\items\Battlepoint Booster.jpg', 'Increases the amount of battle points earned!');
+  SetItemDisplay('Camofire_item', 'includes\icons\items\Camofire.jpg', 'Burning ship camouflage');
+  SetItemDisplay('Seers_Vision_item', 'includes\icons\items\Seer''s Vision.jpg', 'Shows cannon weight, range and points');
+  SetItemDisplay('Snowman_item', 'includes\icons\items\Snowman.jpg', 'Increases your EXP rewards.');
+  SetItemDisplay('Surgeons_Visage_item', 'includes\icons\items\Surgeon''s Visage.jpg', 'PvP Plague Infect');
 
   // --- MISC ---
-  SetItemDisplay('Contact_Mine_item', 'includes\icons\Contact Mine.jpg', 'Damage multiplied by other players in the zone.');
-  SetItemDisplay('Homing_Mine_item', 'includes\icons\Homing Mine.jpg', 'Damage shared by all NPCs in the zone.');
-  SetItemDisplay('Voodoo_Bomb_item', 'includes\icons\Voodoo Bomb.jpg', 'Inflict area damage. KA-BOOM!');
-  SetItemDisplay('Voodoo_Mine_item', 'includes\icons\Voodoo Mine.jpg', 'KA-BOOM!');
+  SetItemDisplay('Contact_Mine_item', 'includes\icons\items\Contact Mine.jpg', 'Damage multiplied by other players in the zone.');
+  SetItemDisplay('Homing_Mine_item', 'includes\icons\items\Homing Mine.jpg', 'Damage shared by all NPCs in the zone.');
+  SetItemDisplay('Voodoo_Bomb_item', 'includes\icons\items\Voodoo Bomb.jpg', 'Inflict area damage. KA-BOOM!');
+  SetItemDisplay('Voodoo_Mine_item', 'includes\icons\items\Voodoo Mine.jpg', 'KA-BOOM!');
   SetItemDisplay('Whirlpool_item', '', 'Sucks enemies in.');
   SetItemDisplay('Pressure_Cooker_item', '', 'Starts the party with a blast - hits nearby vessels.');
-  SetItemDisplay('Liquid_Fire_Trap_item', 'includes\icons\Liquid Fire Trap.jpg', 'Area effect. Sets ships on fire, dealing damage over time.');
-  SetItemDisplay('Forgotten_Love_item', 'includes\icons\Forgotten Love.jpg', 'Generates a zone that renders NPCs more vulnerable.'); 
-  SetItemDisplay('Lost_Love_item', 'includes\icons\Lost Love.jpg', '(popis nepotvrdeny - chyba v zdrojovej databaze)');
-  SetItemDisplay('Candles_item', 'includes\icons\Candles.jpg', 'Increases EXP rewards in an area.');
-  SetItemDisplay('The_Lamp_item', 'includes\icons\The Lamp.jpg', 'Summons the Genie');
-  SetItemDisplay('Teleportation_item', 'includes\icons\Teleportation.jpg', 'Teleports you to a random map.');
+  SetItemDisplay('Liquid_Fire_Trap_item', 'includes\icons\items\Liquid Fire Trap.jpg', 'Area effect. Sets ships on fire, dealing damage over time.');
+  SetItemDisplay('Forgotten_Love_item', 'includes\icons\items\Forgotten Love.jpg', 'Generates a zone that renders NPCs more vulnerable.'); 
+  SetItemDisplay('Lost_Love_item', 'includes\icons\items\Lost Love.jpg', '(popis nepotvrdeny - chyba v zdrojovej databaze)');
+  SetItemDisplay('Candles_item', 'includes\icons\items\Candles.jpg', 'Increases EXP rewards in an area.');
+  SetItemDisplay('The_Lamp_item', 'includes\icons\items\The Lamp.jpg', 'Summons the Genie');
+  SetItemDisplay('Teleportation_item', 'includes\icons\items\Teleportation.jpg', 'Teleports you to a random map.');
   SetItemDisplay('Sharkfang_Bay_Key_item', '', 'Teleports you to Sharkfang Bay');
   SetItemDisplay('Guildstone_item', '', 'Jump to Guild Map');
   SetItemDisplay('Ragnas_Rock_item', '', 'Teleports you to the Divine Haven (Ragnarok quest hub)');
-  SetItemDisplay('Medallion_of_Light_item', 'includes\icons\Medallion of Light.jpg', 'Teleports you to the Sun pirates'' map.');
-  SetItemDisplay('Behemoth_Medallion_item', 'includes\icons\Behemoth Medallion.jpg', 'Teleports you to the Behemoth''s map.');
-  SetItemDisplay('The_Lionheart_item', 'includes\icons\The Lionheart.jpg', 'Teleports you to the Commonwealth map.');
-  SetItemDisplay('Chi-Chi_Sticks_item', 'includes\icons\Chi-Chi Sticks.jpg', 'Opens the way to Hai Yan.');
+  SetItemDisplay('Medallion_of_Light_item', 'includes\icons\items\Medallion of Light.jpg', 'Teleports you to the Sun pirates'' map.');
+  SetItemDisplay('Behemoth_Medallion_item', 'includes\icons\items\Behemoth Medallion.jpg', 'Teleports you to the Behemoth''s map.');
+  SetItemDisplay('The_Lionheart_item', 'includes\icons\items\The Lionheart.jpg', 'Teleports you to the Commonwealth map.');
+  SetItemDisplay('Chi-Chi_Sticks_item', 'includes\icons\items\Chi-Chi Sticks.jpg', 'Opens the way to Hai Yan.');
   SetItemDisplay('Dragon_Bind_item', '', 'Access Kalytron''s Retreat.');
   SetItemDisplay('Treasure_Ship_item', '', 'Spawn the Treasure Ship.');
   SetItemDisplay('Hunting_Grounds_item', '', 'Capture the Chest access');
@@ -542,21 +608,21 @@ begin
   // --- BONUS MAP ---
   // Stats (tooltip z in-game hoveru) zatia¾ nepotvrdené - ponechané prázdne,
   // rovnaký vzor ako pri iných nepotvrdených itemoch vyššie.
-  SetItemDisplay('Winter_bonus_map', 'includes\icons\Winter.jpg', '');
-  SetItemDisplay('Snowflake_bonus_map', 'includes\icons\Snowflake.jpg', '');
-  SetItemDisplay('Pumpkin_bonus_map', 'includes\icons\Pumpkin.jpg', '');
-  SetItemDisplay('Virgo_bonus_map', 'includes\icons\Virgo.jpg', '');
-  SetItemDisplay('Capricornus_bonus_map', 'includes\icons\Capricornus.jpg', '');
-  SetItemDisplay('Sagittarius_bonus_map', 'includes\icons\Sagittarius.jpg', '');
-  SetItemDisplay('Cancer_bonus_map', 'includes\icons\Cancer.jpg', '');
-  SetItemDisplay('Leo_bonus_map', 'includes\icons\Leo.jpg', '');
-  SetItemDisplay('Taurus_bonus_map', 'includes\icons\Taurus.jpg', '');
-  SetItemDisplay('Libra_bonus_map', 'includes\icons\Libra.jpg', '');
-  SetItemDisplay('Aquarius_bonus_map', 'includes\icons\Aquarius.jpg', '');
-  SetItemDisplay('Aries_bonus_map', 'includes\icons\Aries.jpg', '');
-  SetItemDisplay('Gemini_bonus_map', 'includes\icons\Gemini.jpg', '');
-  SetItemDisplay('Pisces_bonus_map', 'includes\icons\Pisces.jpg', '');
-  SetItemDisplay('Scorpio_bonus_map', 'includes\icons\Scorpio.jpg', '');
+  SetItemDisplay('Winter_bonus_map', 'includes\icons\bonus maps\Winter.jpg', '');
+  SetItemDisplay('Snowflake_bonus_map', 'includes\icons\bonus maps\Snowflake.jpg', '');
+  SetItemDisplay('Pumpkin_bonus_map', 'includes\icons\bonus maps\Pumpkin.jpg', '');
+  SetItemDisplay('Virgo_bonus_map', 'includes\icons\bonus maps\Virgo.jpg', '');
+  SetItemDisplay('Capricornus_bonus_map', 'includes\icons\bonus maps\Capricornus.jpg', '');
+  SetItemDisplay('Sagittarius_bonus_map', 'includes\icons\bonus maps\Sagittarius.jpg', '');
+  SetItemDisplay('Cancer_bonus_map', 'includes\icons\bonus maps\Cancer.jpg', '');
+  SetItemDisplay('Leo_bonus_map', 'includes\icons\bonus maps\Leo.jpg', '');
+  SetItemDisplay('Taurus_bonus_map', 'includes\icons\bonus maps\Taurus.jpg', '');
+  SetItemDisplay('Libra_bonus_map', 'includes\icons\bonus maps\Libra.jpg', '');
+  SetItemDisplay('Aquarius_bonus_map', 'includes\icons\bonus maps\Aquarius.jpg', '');
+  SetItemDisplay('Aries_bonus_map', 'includes\icons\bonus maps\Aries.jpg', '');
+  SetItemDisplay('Gemini_bonus_map', 'includes\icons\bonus maps\Gemini.jpg', '');
+  SetItemDisplay('Pisces_bonus_map', 'includes\icons\bonus maps\Pisces.jpg', '');
+  SetItemDisplay('Scorpio_bonus_map', 'includes\icons\bonus maps\Scorpio.jpg', '');
 
 
   // ===== KROK 3: AUTO-USE / TOGGLE FLAGY =====

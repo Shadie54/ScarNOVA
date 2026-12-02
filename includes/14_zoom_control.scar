@@ -125,3 +125,72 @@ begin
   else
     LogWarn('SetZoomLevel: handle sa po presune nenasiel - overenie zlyhalo.');
 end;
+
+// =============================================================================
+// POLICKO -> PIXEL TABULKA PODLA ZOOMU
+// Pouziva FindAttackPosition (30_combat.scar) na zoom-aware prepocet vreciek
+// (blizkych aj dalekych) - povodne bola PX_PER_TILE_X/Y pevna konstanta
+// kalibrovana len pri 100% zoome (24.8.2026), co davalo spravne vysledky
+// len pri Config.ZoomLevel=100.
+//
+// Tabulka namerana priamo v hre (SCAR Divi Color Picker - stred lode +
+// okraj dostrelu dela/harpuny pri znamom dostrele v politckach: delo=37.696,
+// harpuna=20.506) pri 26.10.2026. Zmerane body: 0,30,50,80,90,100%;
+// zvysne (10,20,40,60,70%) su LINEARNE INTERPOLOVANE medzi najblizsimi
+// zmeranymi bodmi - krivka NIE JE globalne linearna/kvadraticka (vacsina
+// realneho priblizenia sa deje medzi 80-100%, zatial co 80->90% a nizsie
+// rastie ovela pomalsie), preto bola zvolena po-useckoch interpolacia
+// namiesto jednej formuly (tá pri skuske sedela na 30% o ~7% vedla).
+// =============================================================================
+
+procedure LoadZoomRangeTable;
+begin
+  PxPerTileXByZoom[0]  := 9.158;    // 0%  (zmerane)
+  PxPerTileXByZoom[1]  := 9.925;    // 10% (interpolovane 0-30%)
+  PxPerTileXByZoom[2]  := 10.691;   // 20% (interpolovane 0-30%)
+  PxPerTileXByZoom[3]  := 11.458;   // 30% (zmerane)
+  PxPerTileXByZoom[4]  := 12.690;   // 40% (interpolovane 30-50%)
+  PxPerTileXByZoom[5]  := 13.922;   // 50% (zmerane)
+  PxPerTileXByZoom[6]  := 16.234;   // 60% (interpolovane 50-80%)
+  PxPerTileXByZoom[7]  := 18.545;   // 70% (interpolovane 50-80%)
+  PxPerTileXByZoom[8]  := 20.857;   // 80% (zmerane)
+  PxPerTileXByZoom[9]  := 24.504;   // 90% (zmerane)
+  PxPerTileXByZoom[10] := 30.256;   // 100% (zmerane)
+
+  PxPerTileYByZoom[0]  := 6.402;    // 0%  (zmerane)
+  PxPerTileYByZoom[1]  := 6.961;    // 10% (interpolovane 0-30%)
+  PxPerTileYByZoom[2]  := 7.520;    // 20% (interpolovane 0-30%)
+  PxPerTileYByZoom[3]  := 8.078;    // 30% (zmerane)
+  PxPerTileYByZoom[4]  := 8.924;    // 40% (interpolovane 30-50%)
+  PxPerTileYByZoom[5]  := 9.769;    // 50% (zmerane)
+  PxPerTileYByZoom[6]  := 11.390;   // 60% (interpolovane 50-80%)
+  PxPerTileYByZoom[7]  := 13.013;   // 70% (interpolovane 50-80%)
+  PxPerTileYByZoom[8]  := 14.632;   // 80% (zmerane)
+  PxPerTileYByZoom[9]  := 17.198;   // 90% (zmerane)
+  PxPerTileYByZoom[10] := 21.273;   // 100% (zmerane)
+end;
+
+// -----------------------------------------------------------------------------
+// Policko->pixel prevod pre X/Y pri danom Config.ZoomLevel (0-100, kroky po
+// 10). Zoznam indexuje PxPerTileXByZoom/PxPerTileYByZoom (LoadZoomRangeTable
+// vyssie) - zoomLevel div 10 je bezpecne, lebo UI trackbar (06_configform.scar)
+// umoznuje len nasobky 10. Orezanie na 0..10 je len poistka pre pripad
+// neocakavanej hodnoty (napr. poskodeny settings.ini).
+// -----------------------------------------------------------------------------
+function PxPerTileX(zoomLevel: integer): extended;
+var idx: integer;
+begin
+  idx := zoomLevel div 10;
+  if idx < 0 then idx := 0;
+  if idx > 10 then idx := 10;
+  Result := PxPerTileXByZoom[idx];
+end;
+
+function PxPerTileY(zoomLevel: integer): extended;
+var idx: integer;
+begin
+  idx := zoomLevel div 10;
+  if idx < 0 then idx := 0;
+  if idx > 10 then idx := 10;
+  Result := PxPerTileYByZoom[idx];
+end;

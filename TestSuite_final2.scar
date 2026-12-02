@@ -1,0 +1,119 @@
+program TestSuite;
+
+// =============================================================================
+// TestSuite - FAZA D: NPC pocitadlo na BM minimape (s auto-detekciou MiniMap).
+//
+// Overuje DVE veci naraz:
+//   1. Ci FindColorTolEx (premenovane FindColorsTolerance z Simba changelogu -
+//      pozri ARCHITECTURE.md "Overene SCAR Divi API rozdiely" - uz pouzivane
+//      inde v projekte pre FindTargetRingCenter/ScanAllChests) vie najst
+//      VSETKY NPC bodky na minimape naraz (nie len jednu najblizsiu ako
+//      sucasny FindBMNpcOnMinimap/FindColorSpiralTol).
+//   2. Ci naozaj existuje kratke prazdne okno (0 NPC bodiek) tesne pred
+//      spustenim novej vlny, po ktorom pocet NPC prudko vzrastie - teoria,
+//      ktoru chceme vyuzit na detekciu konca vlny/zaciatku novej namiesto
+//      nespolahliveho Attack-button preblikavania (to na BM nefunguje,
+//      pozri TODO.md).
+//
+// POSTUP:
+//   1. Prepni sa do okna Seafight (minimapa musi byt viditelna) PRED
+//      spustenim - MiniMap sa teraz zisti auto-detekciou (rovnaky mechanizmus
+//      ako pouziva realny bot - DetectMiniMap, bitmapove hladanie ramika
+//      minimapy), nie napevno zadanymi cislami.
+//   2. Spusti tento skript v SCAR Divi.
+//   3. RUCNE (v hre) prejdi na ktorukolvek bonusovu mapu a hraj/nic NPC ako
+//      obvykle. Skript NIC neovlada, len cita minimapu a loguje.
+//   4. Nechaj bezat cez aspon 2-3 vlny, potom skript rucne zastav (stop v
+//      SCAR Divi) - alebo pockaj na automaticke ukoncenie po 15 min (poistka).
+//   5. Skopiruj mi cely log (alebo aspon usek okolo prechodu medzi vlnami).
+// =============================================================================
+
+{$I includes\00_types.scar}
+{$I includes\01_constants.scar}
+{$I includes\02_globals.scar}
+{$I includes\03_utils.scar}
+{$I includes\04_config.scar}
+{$I includes\05_bitmaps.scar}
+{$I includes\10_detection_gui.scar}
+
+const
+  POLL_INTERVAL_MS = 200;        // rovnaky vzor ako IsShipStationaryQuick
+  MAX_RUNTIME_MS = 900000;       // 15 min poistka pre pripad, ze zabudnes zastavit
+
+var
+  lastCount, npcCount: integer;
+  npcPoints: TPointArray;
+  found, shipFound: boolean;
+  shipX, shipY: integer;
+  elapsed: integer;
+  transitionCount: integer;
+
+begin
+  ClearDebug;
+  WriteLn('=== TestSuite Faza D: NPC pocitadlo na BM minimape ===');
+  WriteLn('');
+
+  StartTime := GetSystemTime;
+
+  LogInfo('Nacitavam UI bitmapy (len MiniMap/SeaMap, nie cely LoadBitmaps)...');
+  LoadUIBitmaps;
+
+  LogInfo('Auto-detekcia MiniMap...');
+  if not DetectMiniMap then
+  begin
+    LogError('MiniMap sa nepodarilo auto-detegovat (ani manualny fallback nie je ' +
+             'nastaveny v tomto teste). Skontroluj, ci je minimapa v hre plne ' +
+             'viditelna, a skus znova.');
+    TerminateScript;
+  end;
+
+  Position.MMShipColor := 65280;   // rovnaka konstanta ako 90_positions.scar
+
+  WriteLn('');
+  LogInfo('Teraz prejdi RUCNE na bonusovu mapu. Skript loguje pri kazdej ZMENE ' +
+          'poctu NPC bodiek (kontrola kazdych ' + IntToStr(POLL_INTERVAL_MS) + 'ms).');
+  WriteLn('');
+
+  lastCount := -1;
+  transitionCount := 0;
+  elapsed := 0;
+
+  repeat
+    found := FindColorTolEx(npcPoints, MM_DOT_COLOR_NPC,
+                            Position.MiniMap.x1, Position.MiniMap.y1,
+                            Position.MiniMap.x2, Position.MiniMap.y2,
+                            MM_DOT_TOLERANCE);
+    if found then
+      npcCount := Length(npcPoints)
+    else
+      npcCount := 0;
+
+    if npcCount <> lastCount then
+    begin
+      transitionCount := transitionCount + 1;
+
+      shipFound := FindColorTol(shipX, shipY, Position.MMShipColor,
+                                Position.MiniMap.x1, Position.MiniMap.y1,
+                                Position.MiniMap.x2, Position.MiniMap.y2,
+                                MM_DOT_TOLERANCE);
+
+      if shipFound then
+        LogInfo('NPC: ' + IntToStr(lastCount) + ' -> ' + IntToStr(npcCount) +
+                ' | t=' + IntToStr(GetSystemTime - StartTime) + 'ms' +
+                ' | lod=[' + IntToStr(shipX) + ',' + IntToStr(shipY) + ']')
+      else
+        LogInfo('NPC: ' + IntToStr(lastCount) + ' -> ' + IntToStr(npcCount) +
+                ' | t=' + IntToStr(GetSystemTime - StartTime) + 'ms' +
+                ' | lod NENAJDENA na minimape');
+
+      lastCount := npcCount;
+    end;
+
+    Wait(POLL_INTERVAL_MS);
+    elapsed := GetSystemTime - StartTime;
+  until elapsed > MAX_RUNTIME_MS;
+
+  WriteLn('');
+  LogInfo('=== Koniec (15 min poistka alebo rucne zastavenie) - ' +
+          IntToStr(transitionCount) + ' zmien poctu zaznamenanych ===');
+end.

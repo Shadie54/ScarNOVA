@@ -39,8 +39,12 @@ end;
 // -----------------------------------------------------------------------------
 function ShouldTryRepair: boolean;
 begin
-  if Config.Repair.WhileWorking then
-    Result := true
+  // REWORK (03.12.2026): WhileWorking je teraz hlavny vypinac pozadovej
+  // opravy (zapnuta/vypnuta), TryBelowPercent je VZDY skutocny prah, ktory
+  // sa pouziva, ked je funkcia zapnuta - uz nie je mrtvy udaj ignorovany pri
+  // WhileWorking=true (povodna verzia mala slider bez ucinku, zmatocne).
+  if not Config.Repair.WhileWorking then
+    Result := false
   else
     Result := GetShipHpPercent < Config.Repair.TryBelowPercent;
 end;
@@ -51,19 +55,57 @@ end;
 // za jazdy.
 // -----------------------------------------------------------------------------
 procedure HandleRepair;
+var
+  currentHp: integer;
+  hpRoseFromRepair: boolean;
 begin
   if not ShouldTryRepair then
     Exit;
 
+  currentHp := GetShipHpPercent;
+
+  // HP mohlo stupnut aj kvoli nedavno pouzitemu itemu (napr. HP amulet),
+  // nie realnej oprave - rovnaky OWN_ACTION_IGNORE_MS guard ako pri
+  // Voodoo-checku (30_combat.scar). LastCombatActionTime sa nastavuje pri
+  // KAZDOM pouziti QB itemu (TryUseCombatItems/TryUseTaskItems), teda aj
+  // pri HP amulete. Ak je narast v tomto okne, neberieme ho ako dokaz
+  // realnej opravy - inak by pouzitie amuletu pocas opravy falosne
+  // "potvrdilo" opravu aj ked je panel naozaj skryty, a EnsureRepairPanelOpen
+  // by sa uz nikdy nezavolala (03.12.2026).
+  hpRoseFromRepair := (currentHp > LastRepairCheckHp) and
+                      (GetSystemTime - LastCombatActionTime > OWN_ACTION_IGNORE_MS);
+
+  // Baseline sa aktualizuje KAZDY tik - teda sa efektivne "resetuje" hned
+  // po amulete, dalsie porovnanie uz zacina od post-amuletovej hodnoty.
+  LastRepairCheckHp := currentHp;
+
   if IsRepairing then
     Exit;
 
-  if CanStartRepair then
+  if hpRoseFromRepair then
   begin
-    Repair;
-    RandomWait(50);
-    LogInfo('Repair spustený (HP: ' + IntToStr(GetShipHpPercent) + '%)');
+    // IsRepairing bitmapu sme nenasli, ale HP realne rastie (a nie kvoli
+    // amuletu) - oprava zjavne bezi, nerusime ju zbytocnym/skodlivym
+    // TryReopenPanel klikom.
+    LogInfo('HandleRepair: HP rastie (' + IntToStr(currentHp) + '%), IsRepairing ' +
+            'bitmapu nenajdena - oprava zjavne bezi, preskakujem EnsureRepairPanelOpen.');
+    Exit;
   end;
+
+  if not CanStartRepair then
+  begin
+    // Repair tlacidlo sa nenaslo - moze byt naozaj mimo dosahu, ale rovnako
+    // aj skryty panel (spolocny s Attack tlacidlom, nechceny klik). Skusime
+    // ho znovuotvorit - rovnaky vzor ako EnsureAttackPanelOpen pri boji
+    // (10_detection_gui.scar) - inak by HandleForceRepair cakajuci na HP
+    // cielovu hodnotu zacyklil navzdy (27.10.2026).
+    EnsureRepairPanelOpen;
+    Exit;
+  end;
+
+  Repair;
+  RandomWait(50);
+  LogInfo('Repair spustený (HP: ' + IntToStr(currentHp) + '%)');
 end;
 
 // -----------------------------------------------------------------------------
@@ -186,9 +228,17 @@ begin
 
   StopAttack;
   Wait(200);
-  Drive;
-  Wait(500);
-  Center;
+
+  // OPRAVA: samotny Drive hladal vodu len v aktualne viditelnom vyreze -
+  // pri agresivnom NPC ostavala lod castokrat aj tak v jeho dostrele.
+  // Teraz nahodne 50/50 medzi dvoma vacsimi unikmi (20_movement.scar):
+  //   LongRangeTravel - velky skok cez nahodny kvadrant minimapy
+  //   EdgeRun         - cielene k okraju CELEJ mapy (nie do rohu - privelmi
+  //                     napadne), obe cesty uz interne centruju kameru.
+  if Random(2) = 0 then
+    LongRangeTravel
+  else
+    EdgeRun;
 
   repeat
     // Lod sa mohla potopit AZ POCAS tohto cakania (napr. pri neuspesnom
@@ -201,6 +251,10 @@ begin
       Exit;
     end;
 
+    // IslandCheck (03.12.2026) - ak pociatocny unik (LongRangeTravel/EdgeRun)
+    // nestacil dostat lod z dosahu strielajuceho ostrova, tato slucka by
+    // inak cakala navzdy bez dalsieho pokusu o unik.
+    IslandCheck;
     HandleRepair;
     Wait(500);
   until GetShipHpPercent >= Config.Repair.ForceAtPercent + 15;

@@ -1,0 +1,66 @@
+// =============================================================================
+// AREA: Lost Fleet I / Eizo I (mapy 45/2, 48/3, 50/2-54)
+// Klasicke (non-event) NPC tejto oblasti - zatial prazdne, caka na presun
+// z LoadTargetBitmaps (05_bitmaps.scar) alebo pridanie novych zaznamov.
+//
+// Pouzitie: AddTargetBitmapArea(ttNPC, 'VariantName', 'Lost Fleet I / Eizo I',
+//                                0, '<base64>', tolerance, offsetX, offsetY);
+//       alebo AddTargetBitmapDTMArea(ttNPC, 'VariantName', 'Lost Fleet I / Eizo I',
+//                                     0, '<dtmString>', offsetX, offsetY);
+// =============================================================================
+AddTargetBitmapArea (ttNPC, 'BloodRay','Lost Fleet I / Eizo I', 0,
+    'deNo90t1PUnEcBnDvDt5pa7VVF23NMXszL1zlg' +
+    'VOsYmXlHDbfsDwcQAXhgBiSCshBAbGlCAgSiZqmvAZhOtNpkvTiLElnZv01fc8' +
+    '56fZcfPe7+ex59juXh+RpxzcQvhRy7C4pomb1r78ZZjarrZETFRqERyA8yW19Q' +
+    'DO+YZjefPIiXVRrRFAcgqpG2kNZYyQndS32p/aR8iZI6+iKQOurs8eavcscFG8' +
+    'YSKgDH3Whz/B+TTF0BImoOVVwvVTqvEw4lGNrj/oiCJ/gqb3m2M51pevCY2vj8' +
+    '5TCtwoKt95sie8K9cHzjRRf7aYhtAlCBtc7JrLV1nClaSofxWttsXLFUKnEXtE' +
+    'V6prdoiFMBumZ2+ZpRhGMRlGVpyf8Aw5iZLGaEaEd1LGnD6BjRfdEW2CNw5cAW' +
+    'izu7U/+YmrSkKDdx7ZjU1TTUyYfFGhHnQt/j6C+5H6J1MnelyQOx/wfgMhXn4S' +
+    'GcaYycfK+1hjeBqjGFoMZ4YAUiy2HEM5AfrZdwa2WxsEUbCt3L9U54s73/yEOJ' +
+    'uuN7VxVDHMY6IrMSb3dg6PVv/rANM1ue6aqk0rsgSiyhgnXAluzWEzR0/FwyCF' +
+    'EtytrHqQSu9x6E9zcOiPTKMvB5BCpe6nBmSwUkgV3VDW2eIt3BdCH5hl1MHOqU' +
+    'p+PyQQdge7Z7yDySa8p+pMrthy/p7mp89ve/Wa/DRnMCHR+GkXxcqXLHM2dFRm' +
+    'gGkZ66EahLOeGHHIRt8NHggDdMfm1hBgA/XSVQeZZ7pzZbHuZ6Y3uYBof6IVCt' +
+    'cz9ASo/e7MlcS1ak3sMRBxCMCkOOyvHVk2R3NPJL5LheUf64B/p+DIV', 120, 25, -35); 
+      
+AddTargetBitmapArea (ttNPC, 'Carnassius Rex','Lost Fleet I / Eizo I', 0,
+    'deNqTYWBh8K+ZF9+9jtUkFIjci6fnzdoHYpuGi' +
+    'btnmqd2eJTODKxflD/nIKtZRHDj0pzpezQjqoWcU9lMQ9iNAiKal2VN2a4eUS3' +
+    'olM5mEcNmEQ1E5YtO+NfMj+9eDzHTpXBK1rRdQIZWRFXFkpPpk7cH1i1wL5kBN' +
+    'jNcOag0Y8rOri23alecDWlcxmYRpRZcmjNtR/eWWzUrzgY3LEU30zQMiOBmAt2' +
+    'W3L8FImifOxFiJtCpQCTjnWuV0d2z/Q6beRTQWKAhMr4F1ln9vTvu4jfTv3p+9' +
+    'vTd0l45igFFcd3rIWbGdK7Vj2sUdk5VC61oWnsZaGZc90Y9oIhrBtD7Leuvws0' +
+    'EAG4Ngjs=', 120, 5, -35);   
+    
+AddTargetBitmapArea (ttNPC, 'Doomfin','Lost Fleet I / Eizo I', 0,
+    'deNqTYGBh8K6anzf7ILt1AhwlT9gW3bUeyOjae' +
+    'kc9sg4iaJzS2bTuCpBRteyMTc5EiKB8UHnHllsQtnc1ijmaUQ0tG65ZZU0Aslv' +
+    'WXzVIaoOI22RPrF11AcgonHfEtXQ2RFAjuqF72x2YOQuA5qhF1mrFNDgWTS9ff' +
+    'CKhfzOHbSJQKql/a3zvZkmfQln/kvQpuyLa1wAF/euWANUrBpeLeuSFta7OmrE' +
+    'Xbk7D2svtm24CrSuYe9ircp6ASwZESimkKmPansa1l4AoecJWad8ioKCwW05sz' +
+    '0aIYO7sAxrR9RDFAOw7c/c=', 115, 25, -35);
+       
+AddTargetBitmapArea (ttNPC, 'Shipwrecker','Lost Fleet I / Eizo I', 0,
+    'deNqTYGBhiO/fFtKy2iJrUs3K8/yu2Rz2qXCUM' +
+    'nln9YpzPTvumWX2gUTsUv3rl+XM3B/ftxWOgIJA1L75Jod9GhAZJHcB2TKB5Wj' +
+    'm+NYt8W9YVrHktEp4LVC9W/m8vDmHIHqREVCvTf5Ut4p5gu75ZYtPBjatlPIvV' +
+    'Y1qiOvdDDeHzyU7dcqu9Kl7BF1zVSPrWzZccyubK+lXqhha41m5AG5O4byjjsW' +
+    'zgE7ST+rMnX2wecO1hnVXYro3ws0BMpTCaiqXnQluWQXUYprRVzj/aOvG6w1rr' +
+    'wANh5jTsOYyACdneKA=', 120, -5, -35); 
+       
+AddTargetBitmapArea (ttNPC, 'Razortooth Viper','Lost Fleet I / Eizo I', 0,
+    'deNqTYGBh6Nx6y7Fohl/t4rrVF7Timtltk4BIP' +
+    'aq+bMnJzOl7AhuXu1fMLVt8AiIu4VtUNP+oW/kcCDe2Z1NExzowOxlojmJINad' +
+    '9amL/try5h2QCy4DifnWLM6bv5bRLAbKtcyfBzQlrW502eSe3YxqEG9yyKmniN' +
+    'pg5txVDa9jtUmSDygvnHUmasI3XOcOramHBvCNAEYXQyujuDWWLTwJVWmVPrF9' +
+    '9ST2mQS6oAoiA2o1Su1s3XjdI7hB0z21Yd0UptJYDaLVdim5ie+PaywENy2QCy' +
+    'nJnH2rZeL1mxTnH4pklC48DzUmauL1hzSU4AooAkWfV/MZ1V2pXXgAAgMJ6NA=' +
+    '=', 120, 30, -35);   
+    
+AddTargetBitmapArea (ttNPC, 'Phantom rays','Lost Fleet I / Eizo I', 0,
+    'deNqTYGBhyJi+N7p7Y2Tn+sDGFfop3RwO6UAU0' +
+    'LgiYcJ2Dvs0IHIrn5c9cz+QoR3fWrnsTMa0vUFNKz0r5xfOP8pulwJELRuuiXs' +
+    'XAs0JbFoJ0Q5HIHP6t6GakxrcvDJl8k4Ou1QOuxSHwhno5kwDmwPWAkcBDcuRz' +
+    'JkLMSegYVnurANyQeUqEXVxfVtIMScViKDm2KUqhtYUzD0C1FW9/KxT8Uy4OfV' +
+    'rLgHNAQCQlHH3', 120, 38, -30);        

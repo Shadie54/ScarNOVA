@@ -86,7 +86,7 @@ begin
     WriteINI(section, 'Board' + IntToStr(i), BoolToIniStr(list.Loadouts[i].AllowBoard), path);
     WriteINI(section, 'Follow' + IntToStr(i), BoolToIniStr(list.Loadouts[i].AllowFollow), path);
     WriteINI(section, 'Bastion' + IntToStr(i), BoolToIniStr(list.Loadouts[i].AllowBastion), path);
-    WriteINI(section, 'AmmoSlot' + IntToStr(i), IntToStr(list.Loadouts[i].AmmoSlotIndex), path);
+    WriteINI(section, 'AmmoId' + IntToStr(i), list.Loadouts[i].AmmoIdentifier, path);
     WriteINI(section, 'ItemSlots' + IntToStr(i), DynListItemSlotsToStr(list, i), path);
   end;
 end;
@@ -125,6 +125,26 @@ begin
   begin
     WriteINI(section, 'Cat' + IntToStr(i), IntToStr(Ord(Config.QB.Slots[i].Category)), path);
     WriteINI(section, 'Item' + IntToStr(i), Config.QB.Slots[i].ItemIdentifier, path);
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// Ulozi Config.ItemTasks (nie UI kontrolky!) do INI sekcie - rovnaky princip
+// ako SaveBMConfig vyssie. Config.ItemTasks je naplneny v ProcessConfig este
+// pred volanim SaveSettingsFromConfig.
+// -----------------------------------------------------------------------------
+procedure SaveItemTasksConfig(section, path: string);
+var i: integer;
+begin
+  WriteINI(section, 'Count', IntToStr(Config.ItemTaskCount), path);
+  for i := 1 to Config.ItemTaskCount do
+  begin
+    WriteINI(section, 'Item' + IntToStr(i), Config.ItemTasks[i].ItemIdentifier, path);
+    WriteINI(section, 'Enabled' + IntToStr(i), BoolToIniStr(Config.ItemTasks[i].Enabled), path);
+    WriteINI(section, 'HPEnabled' + IntToStr(i), BoolToIniStr(Config.ItemTasks[i].HPBelowEnabled), path);
+    WriteINI(section, 'HPPercent' + IntToStr(i), IntToStr(Config.ItemTasks[i].HPBelowPercent), path);
+    WriteINI(section, 'VPEnabled' + IntToStr(i), BoolToIniStr(Config.ItemTasks[i].VPBelowEnabled), path);
+    WriteINI(section, 'VPPercent' + IntToStr(i), IntToStr(Config.ItemTasks[i].VPBelowPercent), path);
   end;
 end;
 
@@ -189,7 +209,7 @@ begin
     list.Loadouts[list.ItemCount].AllowBoard := ReadINI(section, 'Board' + IntToStr(i), path) = '1';
     list.Loadouts[list.ItemCount].AllowFollow := ReadINI(section, 'Follow' + IntToStr(i), path) = '1';
     list.Loadouts[list.ItemCount].AllowBastion := ReadINI(section, 'Bastion' + IntToStr(i), path) = '1';
-    list.Loadouts[list.ItemCount].AmmoSlotIndex := StrToIntDef(ReadINI(section, 'AmmoSlot' + IntToStr(i), path), 0);
+    list.Loadouts[list.ItemCount].AmmoIdentifier := ReadINI(section, 'AmmoId' + IntToStr(i), path);
     DynListItemSlotsFromStr(list, list.ItemCount, ReadINI(section, 'ItemSlots' + IntToStr(i), path));
   end;
 
@@ -290,6 +310,64 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
+// Nacita obsah Ulohy zoznamu z INI sekcie a vytvori zodpovedajuce UI riadky
+// (TaskListCreateRow, zdielana s TaskListAddItem v 06_configform.scar). Ak sa
+// polozka podla identifikatora uz v Quickbelte nenachadza (FindQuickbeltItemIndex
+// vrati 0), zaznam sa preskoci (rovnaka ochrana ako pri LoadDynList).
+// -----------------------------------------------------------------------------
+procedure LoadItemTasksList(var tl: TItemTaskListUI; section, path: string;
+                            OnRemoveClick: TNotifyEvent);
+var
+  cnt, i, itemIdx: integer;
+  itemIdentifier, itemName: string;
+  isEnabled, hpEnabled, vpEnabled: boolean;
+  hpPercent, vpPercent: integer;
+begin
+  cnt := StrToIntDef(ReadINI(section, 'Count', path), 0);
+  if cnt <= 0 then Exit;
+  if cnt > MAX_ITEM_TASKS then cnt := MAX_ITEM_TASKS;
+
+  for i := 1 to cnt do
+  begin
+    itemIdentifier := ReadINI(section, 'Item' + IntToStr(i), path);
+    if itemIdentifier = '' then Continue;
+
+    itemIdx := FindQuickbeltItemIndex(itemIdentifier);
+    if itemIdx = 0 then Continue;
+    itemName := QuickbeltItems[itemIdx].Name;
+
+    isEnabled := ReadINI(section, 'Enabled' + IntToStr(i), path) = '1';
+    hpEnabled := ReadINI(section, 'HPEnabled' + IntToStr(i), path) = '1';
+    hpPercent := StrToIntDef(ReadINI(section, 'HPPercent' + IntToStr(i), path), 50);
+    vpEnabled := ReadINI(section, 'VPEnabled' + IntToStr(i), path) = '1';
+    vpPercent := StrToIntDef(ReadINI(section, 'VPPercent' + IntToStr(i), path), 50);
+
+    TaskListCreateRow(tl, itemName, itemIdentifier, hpEnabled, hpPercent,
+                      vpEnabled, vpPercent, isEnabled, OnRemoveClick);
+  end;
+
+  LogInfo('LoadItemTasksList [' + section + ']: nacitanych ' + IntToStr(tl.ItemCount) + ' uloh.');
+end;
+
+// -----------------------------------------------------------------------------
+// TaskListBuildMaster cita live Quickbelt comboboxy, preto musi bezat AZ PO
+// LoadQBConfig_SafeCall (pozri volanie v ApplySettingsToForm). Cez ThreadSafeCall
+// z rovnakeho dovodu ako LoadBMList_Wrapper - vytvara nove kontrolky za behu.
+// -----------------------------------------------------------------------------
+procedure LoadItemTasksList_Wrapper;
+begin
+  TaskListBuildMaster(ConfigForm.TaskList);
+  LoadItemTasksList(ConfigForm.TaskList, 'ItemTasks', SettingsFilePath, @TaskListItemRemoveClick);
+end;
+
+procedure LoadItemTasksList_SafeCall;
+var v: TVariantArray;
+begin
+  SetLength(v, 0);
+  ThreadSafeCall('LoadItemTasksList_Wrapper', v);
+end;
+
+// -----------------------------------------------------------------------------
 // Naèíta Config.QB z INI a nastaví zodpovedajúce UI comboboxy (kategória +
 // položka per slot). Mení TComboBox.ItemIndex, preto beží cez ThreadSafeCall
 // (rovnaký dôvod ako LoadBMList - inak deadlock).
@@ -365,6 +443,42 @@ begin
 end;
 
 // -----------------------------------------------------------------------------
+// Faza C oprava (29.8.2026): LoadDynList->DynListReposition->
+// DynListRefreshRowAmmoCombo priamo manipuluje zivy TComboBox (Items.Assign/
+// ItemIndex) v NPC/Monsters/Loot zalozkach formulara. V case volania z
+// ApplySettingsToForm (PRED ConfigForm_SafeShowModal) tieto zalozky este
+// neboli nikdy zobrazene - ich okno (handle) sa vytvara az na pockanie, a
+// robit to mimo ThreadSafeCall (teda priamo z script-threadu) SCAR Divi
+// zamrazovalo (potvrdene izolovanym testom cez TestSuite.scar, 29.8.2026 -
+// rovnaky mechanizmus ako uz existujuce LoadQBConfig/LoadBMList vyssie).
+// Preto vsetky 3 LoadDynList volania idu spolocne cez jeden ThreadSafeCall.
+// -----------------------------------------------------------------------------
+procedure LoadAllDynLists_Wrapper;
+begin
+  LoadDynList(ConfigForm.NPCList, 'NPCList', SettingsFilePath, @NPCRemoveClick);
+  LoadDynList(ConfigForm.MonstersList, 'MonstersList', SettingsFilePath, @MonstersRemoveClick);
+  LoadDynList(ConfigForm.LootList, 'LootList', SettingsFilePath, @LootRemoveClick);
+end;
+
+procedure LoadAllDynLists_SafeCall;
+var v: TVariantArray;
+begin
+  SetLength(v, 0);
+  ThreadSafeCall('LoadAllDynLists_Wrapper', v);
+end;
+
+// Rovnaky dovod ako LoadAllDynLists_SafeCall vyssie - RefreshAllDynListsFromQB
+// (06_configform.scar) tiez vola DynListReposition pre vsetky 3 zoznamy.
+// Bezargumentova procedura uz existuje, staci ju zavolat cez ThreadSafeCall
+// priamo (bez vlastneho _Wrapper).
+procedure RefreshAllDynListsFromQB_SafeCall;
+var v: TVariantArray;
+begin
+  SetLength(v, 0);
+  ThreadSafeCall('RefreshAllDynListsFromQB', v);
+end;
+
+// -----------------------------------------------------------------------------
 // Predvyplní formulár uloženými hodnotami zo settings.ini, ak existuje.
 // -----------------------------------------------------------------------------
 procedure ApplySettingsToForm;
@@ -384,6 +498,8 @@ begin
   ConfigForm.edtHours.Text := ReadINI('General', 'HoursToRun', path);
   ConfigForm.cmbMapTheme.ItemIndex := StrToIntDef(ReadINI('General', 'MapTheme', path), 0);
   SetCheckBoxValue(ConfigForm.chkAvoidIslands, ReadINI('General', 'AvoidIslands', path) = '1');
+  ConfigForm.tbZoomLevel.Position := StrToIntDef(ReadINI('General', 'ZoomLevel', path), 100) div 10;
+  ConfigForm.lblZoomVal.Caption := IntToStr(ConfigForm.tbZoomLevel.Position * 10) + '%';
 
   // Repair
   SetCheckBoxValue(ConfigForm.chkRepairWhileWorking, ReadINI('Repair', 'WhileWorking', path) = '1');
@@ -409,10 +525,9 @@ begin
   ConfigForm.CatPriorityOrder[3] := IndexToHuntCategory(StrToIntDef(ReadINI('Strategy', 'CatP3', path), 2));
   RefreshCatPriorityListBox(0);
 
-  // Dynamické zoznamy
-  LoadDynList(ConfigForm.NPCList, 'NPCList', path, @NPCRemoveClick);
-  LoadDynList(ConfigForm.MonstersList, 'MonstersList', path, @MonstersRemoveClick);
-  LoadDynList(ConfigForm.LootList, 'LootList', path, @LootRemoveClick);
+  // Dynamické zoznamy - cez ThreadSafeCall (Faza C oprava, 29.8.2026, pozri
+  // komentar pri LoadAllDynLists_Wrapper vyssie).
+  LoadAllDynLists_SafeCall;
 
   // Bonusové mapy
   ConfigForm.edtMinDist.Text := ReadINI('BonusMaps', 'MinDistPixels', path);
@@ -426,12 +541,18 @@ begin
   // Quickbelt
   LoadQBConfig_SafeCall;
 
+  // Ulohy (podmienky pre auto-use itemov) - musi bezat AZ PO LoadQBConfig_SafeCall,
+  // lebo TaskListBuildMaster cita zive Quickbelt comboboxy (QBSlotItemName).
+  LoadItemTasksList_SafeCall;
+
   // Krok upratovanie (23.8.2026): bez tohto volania zostavali Ammo-combo a
   // item-checklist stlpce v NPC/Monsters/Loot riadkoch pri otvoreni formulara
   // nenaplnene/zastarale (LoadDynList vyssie ich zostavi este PRED nacitanim
   // Quickbeltu) - vyzadovalo manualny refresh (zmenu v Quickbelte). Rovnaky
   // refresh, aky uz pouzivaju QBCategoryChange/QBItemChange po rucnej zmene.
-  RefreshAllDynListsFromQB;
+  // Cez ThreadSafeCall z rovnakeho dovodu ako LoadAllDynLists_SafeCall vyssie
+  // (Faza C oprava, 29.8.2026).
+  RefreshAllDynListsFromQB_SafeCall;
 
   LogInfo('ApplySettingsToForm: nastavenia nacitane z ' + path);
 end;
@@ -449,6 +570,7 @@ begin
   WriteINI('General', 'HoursToRun', IntToStr(Config.HoursToRun), path);
   WriteINI('General', 'MapTheme', IntToStr(Config.MapTheme), path);
   WriteINI('General', 'AvoidIslands', BoolToIniStr(Config.AvoidIslands), path);
+  WriteINI('General', 'ZoomLevel', IntToStr(Config.ZoomLevel), path);
 
   // Repair
   WriteINI('Repair', 'WhileWorking', BoolToIniStr(Config.Repair.WhileWorking), path);
@@ -479,6 +601,9 @@ begin
 
   // Quickbelt
   SaveQBConfig('Quickbelt', path);
+
+  // Ulohy (podmienky pre auto-use itemov)
+  SaveItemTasksConfig('ItemTasks', path);
 
   LogInfo('SaveSettingsFromConfig: nastavenia ulozene do ' + path);
 end;

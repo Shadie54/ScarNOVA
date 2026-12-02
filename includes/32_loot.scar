@@ -298,3 +298,47 @@ begin
 
   Result := true;
 end;
+
+// -----------------------------------------------------------------------------
+// Zbiera vseobecny zbieratelny predmet (ttCollectible - napr. Poison Vial, dalsie
+// podobne itemy mozu pribudnut neskor) - rovnaky mechanizmus ako CollectGlitzy
+// vyssie.
+// -----------------------------------------------------------------------------
+
+function CollectCollectibles: boolean;
+var
+  targetX, targetY: integer;
+  stopped: boolean;
+  dummyMobile: boolean;
+  dummyBastion: boolean;
+  dummyVariantName: string;
+  dummyAmmo: integer;
+begin
+  Result := false;
+
+  if not FindTarget(ttCollectible, targetX, targetY, dummyMobile, dummyBastion, dummyVariantName, dummyAmmo) then
+    Exit;
+
+  LogInfo('CollectCollectibles: zbierate¾ný predmet nájdený [' + IntToStr(targetX) + ',' + IntToStr(targetY) + ']');
+
+  BreakCameraTracking;
+  Wait(100);
+
+  if not FindTarget(ttCollectible, targetX, targetY, dummyMobile, dummyBastion, dummyVariantName, dummyAmmo) then
+  begin
+    LogWarn('CollectCollectibles: zbierate¾ný predmet zmizol po zastavení kamery.');
+    Exit;
+  end;
+
+  ClickAt(targetX, targetY);
+  RandomWait(Config.Timing.RandomWait);
+  Wait(600);
+  stopped := WaitUntilShipStopsNearChest(6000);
+  if stopped then
+    Wait(CHEST_PICKUP_BUFFER_MS);
+
+  Center;
+  IslandCheck;
+
+  Result := true;
+end;

@@ -322,8 +322,6 @@ begin
                            Position.SeaMap.x2, Position.SeaMap.y2)
       else
       begin
-        LogInfo('FindTarget DEBUG: i=' + IntToStr(i) + ' VariantName=' + TargetBitmaps[i].VariantName +
-                ' - pred FindBitmapTol volanim.');
         matched := FindBitmapTol(foundX, foundY, TargetBitmaps[i].Bitmap,
                                  Position.SeaMap.x1, Position.SeaMap.y1,
                                  Position.SeaMap.x2, Position.SeaMap.y2,
@@ -372,45 +370,41 @@ end;
 // -----------------------------------------------------------------------------
 // Faza B - TTargetLoadout napojenie do behu.
 //
-// AmmoSlotIndex NIE JE priamy index do Config.QB.Slots[] - je to poziciny
-// index (1-based) do zoznamu QB slotov 1..10, ktore maju kategoriu Ammo/
-// Harpoon A maju priradenu polozku, v poradi podla cisla slotu. Presne
-// tento zoznam vidi pouzivatel v CmbAmmo dropdowne vo formulari (pozri
-// DynListRebuildAmmoTop + QBSlotAmmoLabel + IsQBAmmoCategory,
-// 06_configform.scar). Tato funkcia musi replikovat rovnaky vyber, inak by
-// ulozeny index sedel na iny slot nez ten, ktory pouzivatel skutocne zvolil.
-// Vracia VK kod klavesy (VK_KEY_0 pre slot 10, inak VK_KEY_0 + slot), alebo
-// 0 ak posIndex mimo rozsahu aktualne vyplnenych ammo/harpoon slotov.
+// AmmoIdentifier (string) je stabilny identifikator konkretnej municie
+// (QuickbeltItems[].Identifier), NIE pozicia ani cislo slotu (zmena
+// 29.8.2026 - povodne AmmoSlotIndex bolo poziciou v zozname vyplnenych
+// ammo/harpoon slotov, co sa krehko posuvalo pri kazdej zmene Quickbeltu).
+// Tato funkcia prehlada VSETKYCH 10 QB slotov a najde ten, ktory PRAVE
+// TERAZ obsahuje municiu s danym identifikatorom - nech je v akomkolvek
+// slote. Ak sa nenajde nikde (munícia bola odobrata z Quickbeltu alebo
+// zmenena), vracia 0 a volajuci necha variant bez vlastnej municie -
+// ulozeny AmmoIdentifier sa tym NEMENI, len sa docasne nepouzije.
+// Vracia VK kod klavesy (VK_KEY_0 pre slot 10, inak VK_KEY_0 + slot).
 // -----------------------------------------------------------------------------
 
-function ResolveAmmoSlotIndexToVKKey(posIndex: integer): integer;
-var i, matchCount: integer;
+function ResolveAmmoIdentifierToVKKey(identifier: string): integer;
+var i: integer;
 begin
   Result := 0;
-  if posIndex <= 0 then Exit;
+  if identifier = '' then Exit;
 
-  matchCount := 0;
   for i := 1 to 10 do
   begin
     if IsQBAmmoCategory(Config.QB.Slots[i].Category) and
-       (Config.QB.Slots[i].ItemIdentifier <> '') then
+       (Config.QB.Slots[i].ItemIdentifier = identifier) then
     begin
-      Inc(matchCount);
-      if matchCount = posIndex then
-      begin
-        if i = 10 then
-          Result := VK_KEY_0
-        else
-          Result := VK_KEY_0 + i;
-        Exit;
-      end;
+      if i = 10 then
+        Result := VK_KEY_0
+      else
+        Result := VK_KEY_0 + i;
+      Exit;
     end;
   end;
 end;
 
 // -----------------------------------------------------------------------------
 // Precita Config.TargetLoadouts[] (naplnene az po ShowConfigForm) a premietne
-// AllowFollow/AmmoSlotIndex kazdeho riadku do runtime registrov
+// AllowFollow/AmmoIdentifier kazdeho riadku do runtime registrov
 // (MobileVariant*/AmmoVariant*). Volaj PO ShowConfigForm/ProcessConfig -
 // pred tym su TargetLoadouts este prazdne.
 //
@@ -420,7 +414,7 @@ end;
 // zaskrtnute NPC/Monster/Loot, nielen pre Crystal_Vuur natvrdo. Uz
 // zaregistrovane varianty sa len prepnu cez SetMobileVariantEnabled.
 //
-// AmmoSlotIndex: 0 = ziadna vlastna municia pre tento variant (necha sa
+// AmmoIdentifier: '' = ziadna vlastna municia pre tento variant (necha sa
 // tak, ako bolo prip. zaregistrovane skor). Toto UPLNE nahradza povodnu
 // hardcoded ConfigureAmmoVariants - jediny zdroj pravdy o municii je teraz
 // tento loop.
@@ -439,15 +433,21 @@ begin
        not IsVariantRegisteredMobile(Config.TargetLoadouts[i].VariantName) then
       RegisterMobileVariant(Config.TargetLoadouts[i].VariantName);
 
-    SetMobileVariantEnabled(Config.TargetLoadouts[i].VariantName,
-                            Config.TargetLoadouts[i].AllowFollow);
+    // Volame len ak je variant SKUTOCNE zaregistrovany (03.12.2026) - inak
+    // SetMobileVariantEnabled/SetBastionVariantEnabled vypisu WARN "nebol
+    // zaregistrovany" pre KAZDY variant bez AllowFollow/AllowBastion, co je
+    // normalny/ocakavany stav pre vacsinu cielov - zbytocny log spam.
+    if IsVariantRegisteredMobile(Config.TargetLoadouts[i].VariantName) then
+      SetMobileVariantEnabled(Config.TargetLoadouts[i].VariantName,
+                              Config.TargetLoadouts[i].AllowFollow);
 
     if Config.TargetLoadouts[i].AllowBastion and
        not IsVariantRegisteredBastion(Config.TargetLoadouts[i].VariantName) then
       RegisterBastionVariant(Config.TargetLoadouts[i].VariantName);
 
-    SetBastionVariantEnabled(Config.TargetLoadouts[i].VariantName,
-                             Config.TargetLoadouts[i].AllowBastion);
+    if IsVariantRegisteredBastion(Config.TargetLoadouts[i].VariantName) then
+      SetBastionVariantEnabled(Config.TargetLoadouts[i].VariantName,
+                               Config.TargetLoadouts[i].AllowBastion);
 
     if not IsVariantRegisteredItemSlots(Config.TargetLoadouts[i].VariantName) then
       RegisterItemSlotsVariant(Config.TargetLoadouts[i].VariantName);
@@ -456,15 +456,15 @@ begin
       SetItemSlotEnabled(Config.TargetLoadouts[i].VariantName, j,
                          Config.TargetLoadouts[i].ItemSlots[j]);
 
-    if Config.TargetLoadouts[i].AmmoSlotIndex > 0 then
+    if Config.TargetLoadouts[i].AmmoIdentifier <> '' then
     begin
-      vkKey := ResolveAmmoSlotIndexToVKKey(Config.TargetLoadouts[i].AmmoSlotIndex);
+      vkKey := ResolveAmmoIdentifierToVKKey(Config.TargetLoadouts[i].AmmoIdentifier);
       if vkKey <> 0 then
         RegisterAmmoForVariant(Config.TargetLoadouts[i].VariantName, vkKey)
       else
-        LogWarn('ApplyTargetLoadoutsToRuntime: AmmoSlotIndex pre "' +
+        LogWarn('ApplyTargetLoadoutsToRuntime: AmmoIdentifier pre "' +
                 Config.TargetLoadouts[i].VariantName +
-                '" uz nezodpoveda ziadnemu vyplnenemu QB slotu (zastarane po zmene Quickbeltu).');
+                '" sa nenasla v ziadnom vyplnenom QB slote (municia bola odobrata/zmenena v Quickbelte).');
     end;
   end;
 

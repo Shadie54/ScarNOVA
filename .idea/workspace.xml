@@ -2,118 +2,104 @@
 <project version="4">
   <component name="ChangeListManager">
     <list default="true" id="651dcbb3-0cab-48fb-b49a-653efdb1f84c" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/ARCHITECTURE.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/CLAUDE.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/TODO.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/15_detection_abilities.scar" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Agwe's Armor Plates.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Aquarius.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Aries.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Asklepios' Curse.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Asklepios' Gift.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Asklepios' Talent.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Asklepios' Touch.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Battlepoint Booster.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Behemoth Medallion.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Behemoth Repair Staff.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Black gunpowder.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Blood Brothers.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Blood of the Inya.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Bloodlust.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Brothers in Arms.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Camofire.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Cancer.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Candle Level 2.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Candles.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Capricornus.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Chi-Chi Sticks.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Chilling Touch.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Coated Armor Plates.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Cobalt Gunpowder.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Companion of Mercy.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Contact Mine.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Dragon powder.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Dragonfire Level 2.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Dragonfire Level 3.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Dragonfire.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Durable Aura of Protection.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Elmo's Fire.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Eye of Precision.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Forgotten Love.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Gemini.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Hailstorm.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Homing Mine.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Layered Armour Plate.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Legba Amulet.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Leo.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Libra.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Light of Tortuga.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Lion's Bulwark.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Lion's Fire.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Liquid Fire Trap.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Lost Love.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Medallion of Light.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Ogoun's Battle Blessing.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Pisces.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Poseidon's Circlet.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Poseidon's Crown.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Pumpkin Power.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Pumpkin.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Recklessness.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Sagittarius.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Scorpio.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Seer's Vision.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Simbi Amulet.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Skyfire.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Smoke bomb.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Snowflake.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Snowman.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Stone of Storms.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Stormforce.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Super armor plates.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Surgeon's Visage.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Swiftstone.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Taureau Amulet.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Taureau Talisman.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Taurus.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Teleportation.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/The Hour Glass.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/The Lamp.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/The Lionheart.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/The Sands of Time.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Thunderstorm.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Torpedo Dodge.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Triton's Benevolence.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Triton's Crown.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Unstoppable.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Virgo.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Volatile Aura of Protection.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Voodoo Bomb.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Voodoo Mine.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Voodoo Pact.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Windstorm.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/includes/icons/Winter.jpg" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/seafight_action_items.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ARCHITECTURE.md" beforeDir="false" afterPath="$PROJECT_DIR$/ARCHITECTURE.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/LookUp.scar" beforeDir="false" afterPath="$PROJECT_DIR$/LookUp.scar" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ShipwreckBot.scar" beforeDir="false" afterPath="$PROJECT_DIR$/ShipwreckBot.scar" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/includes/00_types.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/00_types.scar" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/01_constants.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/01_constants.scar" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/02_globals.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/02_globals.scar" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/includes/05_bitmaps.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/05_bitmaps.scar" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/includes/06_configform.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/06_configform.scar" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/includes/07_settings.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/07_settings.scar" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/10_detection_gui.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/10_detection_gui.scar" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/12_detection_ship.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/12_detection_ship.scar" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/includes/13_detection_targets.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/13_detection_targets.scar" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/30_combat.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/30_combat.scar" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/32_loot.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/32_loot.scar" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/33_el_dorado.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/33_el_dorado.scar" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/bitmaps/_all.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/bitmaps/_all.scar" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/includes/bitmaps/civil_war.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/bitmaps/civil_war.scar" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/bitmaps/icons/flare.bmp" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/bitmaps/icons/marauder.bmp" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/includes/bitmaps/icons/rift.bmp" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Agwe's Armor Plates.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Aquarius.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Aries.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Asklepios' Curse.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Asklepios' Gift.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Asklepios' Talent.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Asklepios' Touch.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Battlepoint Booster.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Behemoth Medallion.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Behemoth Repair Staff.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Black gunpowder.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Blood Brothers.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Blood of the Inya.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Bloodlust.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Brothers in Arms.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Camofire.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Cancer.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Candle Level 2.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Candles.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Capricornus.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Chi-Chi Sticks.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Chilling Touch.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Coated Armor Plates.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Cobalt Gunpowder.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Companion of Mercy.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Contact Mine.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Dragon powder.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Dragonfire Level 2.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Dragonfire Level 3.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Dragonfire.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Durable Aura of Protection.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Elmo's Fire.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Eye of Precision.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Forgotten Love.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Gemini.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Hailstorm.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Homing Mine.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Layered Armour Plate.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Legba Amulet.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Leo.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Libra.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Light of Tortuga.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Lion's Bulwark.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Lion's Fire.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Liquid Fire Trap.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Lost Love.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Medallion of Light.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Ogoun's Battle Blessing.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Pisces.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Poseidon's Circlet.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Poseidon's Crown.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Pumpkin Power.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Pumpkin.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Recklessness.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Sagittarius.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Scorpio.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Seer's Vision.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Simbi Amulet.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Skyfire.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Smoke bomb.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Snowflake.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Snowman.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Stone of Storms.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Stormforce.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Super armor plates.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Surgeon's Visage.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Swiftstone.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Taureau Amulet.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Taureau Talisman.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Taurus.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Teleportation.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/The Hour Glass.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/The Lamp.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/The Lionheart.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/The Sands of Time.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Thunderstorm.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Torpedo Dodge.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Triton's Benevolence.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Triton's Crown.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Unstoppable.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Virgo.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Volatile Aura of Protection.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Voodoo Bomb.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Voodoo Mine.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Voodoo Pact.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Windstorm.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/includes/icons/Winter.jpg" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/includes/quickbelt_items.scar" beforeDir="false" afterPath="$PROJECT_DIR$/includes/quickbelt_items.scar" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/settings.ini" beforeDir="false" afterPath="$PROJECT_DIR$/settings.ini" afterDir="false" />
     </list>

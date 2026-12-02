@@ -1,0 +1,11 @@
+// =============================================================================
+// AREA: Al'Mahareen II - Upper (mapy 46-50)
+// Klasicke (non-event) NPC tejto oblasti - zatial prazdne, caka na presun
+// z LoadTargetBitmaps (05_bitmaps.scar) alebo pridanie novych zaznamov.
+//
+// POZOR - apostrof v nazve oblasti sa v Pascal stringu escapuje zdvojenim:
+// Pouzitie: AddTargetBitmapArea(ttNPC, 'VariantName', 'Al''Mahareen II - Upper',
+//                                0, '<base64>', tolerance, offsetX, offsetY);
+//       alebo AddTargetBitmapDTMArea(ttNPC, 'VariantName', 'Al''Mahareen II - Upper',
+//                                     0, '<dtmString>', offsetX, offsetY);
+// =============================================================================

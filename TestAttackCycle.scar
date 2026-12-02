@@ -1,0 +1,338 @@
+program TestAttackCycle;
+
+// =============================================================================
+// TestAttackCycle - experimentalny izolovany test, POSTAVENY NA MECHANIKE
+// HLAVNEHO BOTA (30_combat.scar) - NIE na vlastnej znovu-implementacii.
+//
+// Jediny rozdiel oproti EngageTarget (30_combat.scar): vyber ciela. Produkcny
+// bot pouziva FindTarget (bitmapa konkretneho NPC/vraku na obrazovke), tento
+// test namiesto toho pouziva HROU VSTAVANE prepinanie klavesou N
+// (Config.Keys.ToggleOpponent) - "najdi cieæ v dostrele -> vystrel -> caj na
+// znicenie". Vsetko ostatne (samotny vystrel, cakanie na znicenie/cooldown)
+// VOLA PRIAMO nezmenenu produkcnu funkciu WaitForTargetDestroyed - ZIADNA
+// vlastna reimplementacia tejto logiky (predchadzajuca verzia mala vlastnu
+// zjednodusenu WaitForOutcome, ktora nevedela odlisit realne znicenie od
+// toho, ze hra po vystrele automaticky prepla na iny cieæ - WaitForTarget-
+// Destroyed ma na toto viacero krizovych kontrol - E-check cez
+// CheckAndContinueAttack, periodicky safety-check, Voodoo tracking).
+//
+// Lod NEHYBE (ziadny MoveToPoint) - ship stoji na mieste, cakame len na to,
+// ci je nieco v dostrele uz teraz.
+//
+// POUZITIE:
+//   1. Spusti skript, pocas STARTUP_DELAY sa prepni do hry.
+//   2. Uisti sa, ze Attack tlacidlo je niekde na obrazovke vidno (v ktoromkolvek
+//      stave - default/visible/cooldown), inak DetectAttackButton zlyha a
+//      skript sa hned ukonci.
+//   3. Skript bezi automaticky v cykle a loguje kazdy krok - vratane vsetkych
+//      hlasok priamo z WaitForTargetDestroyed (PRIMARNY signal, E-check,
+//      cooldown detekcia atd. - rovnake hlasky ako v realnom bote). Zastav
+//      Stop tlacidlom v SCAR Divi, alebo dobehne MAX_LOOP_ITERATIONS.
+//
+// DOLEZITY ROZDIEL OPROTI PRODUKCII (zamerne, aby test nemal vedlajsie
+// ucinky): boardingUsed sa nastavuje na TRUE uz na zaciatku (produkcia
+// zacina na FALSE) - cim sa v WaitForTargetDestroyed uplne VYPINA blok
+// prepadnutia (IsBoardingAvailable / BoardShip). Dovod: tento test nema
+// zdetekovane Position.BoardingButton (nevolame DetectAllPositions), a
+// prepadnutie navyse nie je sucastou povodneho zadania testu.
+// isMobile/useBastion su tiez false (staticky ciel, ziadne ability), a
+// variantName je '' (nezname - N-cyklovanie nevie, ktory konkretny NPC/
+// bitmapa bola najdena) - FindTargetLoadout/TryUseCombatItems maju pre
+// neznamy/prazdny nazov bezpecny fallback (default blizky rozsah / ziadny
+// item).
+//
+// OPRAVA (realny test 28.8.2026): hned po tom, co WaitForTargetDestroyed
+// zachyti znicenie ciela, Attack tlacidlo este chvilu doznieva v tom istom
+// "visible" vzhlade. Bez ochrany by CycleToReadyTarget v hned nasledujucom
+// kole tento stary signal omylom vyhodnotil ako "novy ciel uz pripraveny"
+// a vystrelil by naprazdno (predchadzajuci ciel je mrtvy, ziadny novy nie
+// je vybrany) - lod by stala a dalsie WaitForTargetDestroyed by cakalo
+// navzdy. Premenna justDestroyed preto po kazdom volani WaitForTarget-
+// Destroyed vynuti v CycleToReadyTarget aspon jedno N-stlacenie, nez sa
+// znova zacne doverovat stavu tlacidla.
+//
+// BEZPECNOSTNA POISTKA - hrac na minimape (28.8.2026): pred kazdym kolom sa
+// skontroluje, ci sa na minimape nenachadza cervena bodka ineho hraca
+// (MM_DOT_COLOR_ENEMY_PLAYER, uz existujuca konstanta v 01_constants.scar,
+// doteraz nikde nepouzita). Toto je plosna poistka (minimapa neukazuje,
+// KTORY konkretny objekt je nas cielenie, len ci je v okoli vseobecne nejaky
+// hrac) - ak sa hrac objavi, WaitWhilePlayerNearby preruse prebiehajuci
+// utok (StopAttack/E) a cely skript caka, kym hrac z minimapy nezmizne, nez
+// sa N-cyklovanie a strelba vobec zacne. Kontroluje sa len MEDZI kolami, nie
+// pocas behu WaitForTargetDestroyed (tu sa nezasahuje do produkcnej funkcie).
+//
+// BASTION (28.8.2026): povodny pokus cez useBastion=true + produkcny
+// IsAbilityReady/TryUseAbility('Bastion_ability') (Abilities system,
+// 15_detection_abilities.scar) realnym testom ikonku nedetekoval, aj ked
+// bola preukazatelne pripravena - presna pricina (cache/Rect, tolerancia,
+// nesuhlasiaca bitmapa a pod.) sa neladila, lebo pre tento test staci
+// jednoduchsie riesenie: TryUseBastionDirect nizsie robi priame plosne
+// FindBitmapTol pre Bmp_Bastion_Ready cez celu obrazovku (ziadne cachovanie,
+// ziadny Abilities register) a hned klikne. Vola sa raz na zaciatku kazdeho
+// kola, tesne pred Attack - NIE priebezne pocas cakania vo WaitForTarget-
+// Destroyed (do produkcnej funkcie sa nezasahuje). useBastion je preto
+// spat na false, aby sa nekombinovali dve paralelne cesty k tomu istemu.
+//
+// POTOPENIE (28.8.2026): realny test odhalil dieru - WaitForTargetDestroyed
+// uz sama kontroluje potopenie (HandleSunkRepair ako uplne prvy krok kazdej
+// iteracie), ale CycleToReadyTarget (nase N-cyklovanie) ziadnu takuto
+// kontrolu nemala. Ak sa lod potopi MIMO WaitForTargetDestroyed (napr. pred
+// dalsim kolom, alebo priamo pocas N-cyklovania), Attack tlacidlo sa uz
+// nikdy nerozsvieti a CycleToReadyTarget by donekonecna zbytocne cykloval N
+// (potvrdene realnym logom - cca 18 minut marneho cyklovania, 33 kol po
+// sebe). Oprava: HandleSunkRepair + HandleRepair (obe produkcne, nezmenene)
+// sa teraz volaju na zaciatku kazdeho kola v hlavnom cykle A navyse aj
+// vnutri CycleToReadyTarget-ovej slucky (pre pripad potopenia priamo pocas
+// N-cyklovania) - ziadna medzera uz nezostava nekryta. Config.Repair.
+// UseEmergencyRevive=true (Emergency revive, 50% HP, namiesto Standard
+// 10%) a Config.Repair.WhileWorking=true (HandleRepair sa potom priebezne
+// pokusa dopoloval HP smerom k 100%, nielen jednorazovo po potopeni).
+//
+// POZNAMKA: include-reùazec je zamerne 1:1 zhodny s ShipwreckBot.scar (rovnakÈ
+// poradie, rovnake s˙bory), presne preto aby sme mohli volat produkcne
+// funkcie (DetectAttackButton, IsAttackButtonVisible, Attack,
+// WaitForTargetDestroyed, LoadBitmaps, PressVKey...) bez akejkolvek zmeny.
+// ShowConfigForm/ProcessConfig/ApplyTargetLoadoutsToRuntime/
+// DetectAllPositions/RunMainLoop sa NEVOLAJU - nahradza ich MinimalUserConfig
+// + priame volanie DetectAttackButton nizsie.
+// =============================================================================
+
+{$I includes\00_types.scar}
+{$I includes\01_constants.scar}
+{$I includes\02_globals.scar}
+{$I includes\03_utils.scar}
+{$I includes\04_config.scar}
+{$I includes\05_bitmaps.scar}
+{$I includes\quickbelt_items.scar}
+{$I includes\06_configform.scar}
+{$I includes\07_settings.scar}
+{$I includes\08_bot_methods.scar}
+{$I includes\10_detection_gui.scar}
+{$I includes\11_detection_map.scar}
+{$I includes\12_detection_ship.scar}
+{$I includes\13_detection_targets.scar}
+{$I includes\14_zoom_control.scar}
+{$I includes\15_detection_abilities.scar}
+{$I includes\20_movement.scar}
+{$I includes\21_ship_status.scar}
+{$I includes\22_safety_islands.scar}
+{$I includes\31_repair.scar}
+{$I includes\30_combat.scar}
+{$I includes\32_loot.scar}
+{$I includes\33_el_dorado.scar}
+{$I includes\34_bonus_maps.scar}
+{$I includes\40_state.scar}
+{$I includes\90_positions.scar}
+{$I includes\99_cleanup.scar}
+
+const
+  STARTUP_DELAY        = 4000;   // pauza pred startom (ms) - stihni sa prepnut do hry
+  MAX_CYCLE_ATTEMPTS   = 15;     // max. pocet N-stlaceni v jednom kole, kym sa Attack nerozsvieti
+  CYCLE_CHECK_INTERVAL = 2000;   // pauza po kazdom N (ms), kym sa skontroluje Attack tlacidlo
+  MAX_LOOP_ITERATIONS  = 500;    // bezpecnostny strop - po tolkych kolach sa skript sam ukonci
+
+var
+  LoopNum: integer;
+  boardingUsed: boolean;
+  isMobile, useBastion: boolean;
+  variantName: string;
+  justDestroyed: boolean;
+
+// -----------------------------------------------------------------------------
+// Minimalne nastavenie Config poli, ktore tento test potrebuje (kopia
+// relevantnych casti UserConfig z ShipwreckBot.scar - Keys/Timing su
+// identicke, Manual.AttackButton je fallback pre pripad, ze auto-detekcia
+// zlyha).
+// -----------------------------------------------------------------------------
+procedure MinimalUserConfig;
+begin
+  Config.Keys.Fire           := 70;  // 'F'
+  Config.Keys.AbortAttack    := 69;  // 'E'
+  Config.Keys.ToggleOpponent := 78;  // 'N'
+
+  Config.Timing.RandomWait := 100;
+
+  Config.Manual.AttackButton.x1 := 551;
+  Config.Manual.AttackButton.y1 := 314;
+  Config.Manual.AttackButton.x2 := 591;
+  Config.Manual.AttackButton.y2 := 356;
+
+  // Potopenie/oprava (28.8.2026) - Emergency revive (50% HP) namiesto
+  // Standard (10%), a WhileWorking=true, aby HandleRepair priebezne
+  // dopoloval HP nahor smerom k 100%, kedykolvek je oprava dostupna
+  // (nie len raz po potopeni).
+  Config.Repair.UseEmergencyRevive := true;
+  Config.Repair.WhileWorking := true;
+end;
+
+// -----------------------------------------------------------------------------
+// JEDINA cast, ktora v tomto teste NIE JE z produkcneho kodu - nahradza
+// FindTarget (bitmapovu detekciu) hrou vstavanym prepinanim klavesou N.
+// Preklikava ciele, kym sa Attack tlacidlo nerozsvieti (IsAttackButtonVisible),
+// max MAX_CYCLE_ATTEMPTS pokusov. Vracia false, ak sa to nepodarilo v limite.
+//
+// Ak je tlacidlo v cooldowne kvoli NASMU VLASTNEMU vystrelu (t.j.
+// GetSystemTime - LastCombatActionTime < OWN_ACTION_IGNORE_MS - rovnaky
+// vzor ako v produkcnom WaitForTargetDestroyed), NIE JE to problem vyberu
+// ciela - je to len bezne dobijanie zbrane. V tom pripade sa CAKA, N sa
+// NESTLACA.
+//
+// forceFirstCycle: ak true, na PRVOM pokuse (attempts=0) sa NEPOUZIJE
+// skratka "uz pripraveny, N nestlacam" ani ked IsAttackButtonVisible vrati
+// true - vzdy sa najprv stlaci N. Dovod (zistene realnym testom): hned po
+// tom, co WaitForTargetDestroyed zachyti PRIMARNY signal (znicenie ciela),
+// tlacidlo Attack este chvilu zobrazuje presne ten isty "visible" vzhlad,
+// ktory prave sposobil detekciu znicenia. Ak by CycleToReadyTarget tento
+// dozvucny/stary signal hned pri prvej kontrole dalsieho kola vyhodnotil
+// ako "novy cieæ uz pripraveny", vystrelilo by sa bez toho, aby bol
+// vybrany akykolvek novy ciel (predchadzajuci je mrtvy) - lod by stala a
+// WaitForTargetDestroyed by cakala navzdy na signal od neexistujuceho
+// ciela. Volajuci (hlavny cyklus nizsie) posiela forceFirstCycle=true
+// vzdy, ked predchadzajuce kolo skoncilo volanim WaitForTargetDestroyed.
+// -----------------------------------------------------------------------------
+function CycleToReadyTarget(forceFirstCycle: boolean): boolean;
+var attempts: integer;
+begin
+  Result := false;
+  attempts := 0;
+
+  while attempts < MAX_CYCLE_ATTEMPTS do
+  begin
+    // Potopenie pocas N-cyklovania (zistene realnym testom - diera, kedy
+    // sa nikdy nedostaneme do WaitForTargetDestroyed, ktora ma vlastnu
+    // kontrolu, lebo Attack tlacidlo sa pri potopeni nikdy nerozsvieti).
+    if HandleSunkRepair then
+    begin
+      LogWarn('CycleToReadyTarget: lod bola potopena pocas N-cyklovania, oprava vybavena. Preskakujem zvysok cyklu.');
+      Exit;
+    end;
+    HandleRepair;
+
+    // Vlastny cooldown (prave sme strielali) - len pockaj, NEPREKLIKAVAJ N.
+    while IsCooldownVisible and ((GetSystemTime - LastCombatActionTime) < OWN_ACTION_IGNORE_MS) do
+      Wait(200);
+
+    if IsAttackButtonVisible and (not (forceFirstCycle and (attempts = 0))) then
+    begin
+      if attempts = 0 then
+        LogInfo('CycleToReadyTarget: aktualny ciel je uz pripraveny, N nestlacam (zachovavam ciel).')
+      else
+        LogInfo('CycleToReadyTarget: Attack pripraveny po ' + IntToStr(attempts) + '. N-stlaceni.');
+      Result := true;
+      Exit;
+    end;
+
+    if forceFirstCycle and (attempts = 0) then
+      LogInfo('CycleToReadyTarget: predchadzajuce kolo skoncilo znicenim ciela - vynucujem N (ignorujem mozny dozvucny signal tlacidla).');
+
+    PressVKey(Config.Keys.ToggleOpponent);
+    Inc(attempts);
+    RandomWait(Config.Timing.RandomWait);
+    Wait(CYCLE_CHECK_INTERVAL);
+  end;
+
+  LogWarn('CycleToReadyTarget: Attack sa nerozsvietil ani po ' + IntToStr(MAX_CYCLE_ATTEMPTS) + ' N-stlaceniach.');
+end;
+
+// -----------------------------------------------------------------------------
+// BEZPECNOSTNA POISTKA - hrac na minimape. Pozri poznamku v hlavicke suboru.
+// -----------------------------------------------------------------------------
+function IsEnemyPlayerOnMinimap: boolean;
+var x, y: integer;
+begin
+  Result := FindColorTol(x, y, MM_DOT_COLOR_ENEMY_PLAYER,
+                         Position.MiniMap.x1, Position.MiniMap.y1,
+                         Position.MiniMap.x2, Position.MiniMap.y2, MM_DOT_TOLERANCE);
+end;
+
+procedure WaitWhilePlayerNearby;
+begin
+  if not IsEnemyPlayerOnMinimap then
+    Exit;
+
+  LogWarn('WaitWhilePlayerNearby: hrac na minimape - prerusujem utok a cakam, kym nezmizne.');
+  StopAttack;
+
+  while IsEnemyPlayerOnMinimap do
+    Wait(1000);
+
+  LogInfo('WaitWhilePlayerNearby: hrac z minimapy zmizol, pokracujem.');
+end;
+
+// -----------------------------------------------------------------------------
+// BASTION - priamy pokus. Pozri poznamku v hlavicke suboru.
+// -----------------------------------------------------------------------------
+function TryUseBastionDirect: boolean;
+var x, y: integer;
+begin
+  Result := false;
+  if FindBitmapTol(x, y, Bmp_Bastion_Ready, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 20) then
+  begin
+    ClickAt(x, y);
+    LogInfo('TryUseBastionDirect: Bastion najdeny [' + IntToStr(x) + ',' + IntToStr(y) + '] a pouzity.');
+    Result := true;
+  end;
+end;
+
+// -----------------------------------------------------------------------------
+// MAIN
+// -----------------------------------------------------------------------------
+begin
+  ClearDebug;
+  WriteLn('=== TestAttackCycle - N-cyklus + PRIAMO produkcna WaitForTargetDestroyed ===');
+  WriteLn('Lod stoji na mieste, ziadny pohyb - iba klavesa N a mechanika z 30_combat.scar.');
+
+  StartTime := GetSystemTime;
+  MinimalUserConfig;
+  LoadBitmaps;
+
+  WriteLn('Start o ' + IntToStr(STARTUP_DELAY div 1000) + ' sekund... prepni sa do hry!');
+  Wait(STARTUP_DELAY);
+
+  if not DetectAttackButton then
+  begin
+    LogError('TestAttackCycle: Attack tlacidlo sa nepodarilo detekovat. Skript sa ukoncuje.');
+    TerminateScript;
+  end;
+
+  justDestroyed := false;
+
+  for LoopNum := 1 to MAX_LOOP_ITERATIONS do
+  begin
+    WriteLn('----- KOLO #' + IntToStr(LoopNum) + ' -----');
+
+    if HandleSunkRepair then
+      LogWarn('KOLO #' + IntToStr(LoopNum) + ': lod bola potopena, oprava vybavena.');
+    HandleRepair;
+
+    WaitWhilePlayerNearby;
+
+    if not CycleToReadyTarget(justDestroyed) then
+    begin
+      justDestroyed := false;
+      LogWarn('KOLO #' + IntToStr(LoopNum) + ': preskakujem, Attack sa nerozsvietil - dalsie kolo skusi znova od N.');
+    end
+    else
+    begin
+      // Od tohto miesta nizsie = presne to iste, co robi EngageTarget
+      // (30_combat.scar) po tom, co uz ma cieæ v dostrele.
+      TryUseBastionDirect;
+      Attack;
+      Wait(300);
+
+      LogInfo('KOLO #' + IntToStr(LoopNum) + ': strelba spustena, cakam na WaitForTargetDestroyed...');
+
+      boardingUsed := true;   // zamerne vypnute - pozri poznamku v hlavicke
+      isMobile := false;
+      useBastion := false;    // TryUseBastionDirect nizsie sa o Bastion stara sam - pozri poznamku v hlavicke
+      variantName := '';
+
+      WaitForTargetDestroyed(boardingUsed, isMobile, useBastion, variantName, ttNPC);
+      justDestroyed := true;
+
+      LogInfo('KOLO #' + IntToStr(LoopNum) + ': WaitForTargetDestroyed vratila, pokracujem dalsim kolom.');
+    end;
+  end;
+
+  LogInfo('TestAttackCycle: dosiahnuty MAX_LOOP_ITERATIONS (' + IntToStr(MAX_LOOP_ITERATIONS) + '), koniec.');
+end.

@@ -1,2 +1,25 @@
 {$I includes\bitmaps\civil_war.scar}
 {$I includes\bitmaps\jolly_roger_day.scar}
+{$I includes\bitmaps\pirate_cup_ocean_champs.scar}
+{$I includes\bitmaps\return_of_the_crystal_raiders.scar}
+{$I includes\bitmaps\plates_o_fish.scar}
+{$I includes\bitmaps\terror_from_the_deep.scar}
+{$I includes\bitmaps\seavengers_agents_of _bilge.scar}
+{$I includes\bitmaps\magellans_debt.scar}
+{$I includes\bitmaps\shadows_over_nautica.scar}
+{$I includes\bitmaps\the_santa_course.scar}
+
+// Klasicke (non-event) NPC podla mapovej oblasti - AreaName filter,
+// pozri DynListBuildAreaCombo v 06_configform.scar.
+{$I includes\bitmaps\area_normal_caribbean.scar}
+{$I includes\bitmaps\area_tropical.scar}
+{$I includes\bitmaps\area_ice_polar.scar}
+{$I includes\bitmaps\area_lava_volcanic.scar}
+{$I includes\bitmaps\area_commonwealth_1_lower.scar}
+{$I includes\bitmaps\area_commonwealth_2_upper.scar}
+{$I includes\bitmaps\area_fenghuang_1_lower.scar}
+{$I includes\bitmaps\area_fenghuang_2_upper.scar}
+{$I includes\bitmaps\area_almahareen_1_lower.scar}
+{$I includes\bitmaps\area_almahareen_2_upper.scar}
+{$I includes\bitmaps\area_lost_fleet_1.scar}
+{$I includes\bitmaps\area_lost_fleet_2.scar}

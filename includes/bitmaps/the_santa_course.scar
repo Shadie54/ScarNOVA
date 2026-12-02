@@ -1,0 +1,59 @@
+// =============================================================================
+// EVENT: The Santa Course
+// Zdroj: https://board-en.seafight.com/threads/the-santa-course.187361/
+// Obdobie: 1.12. - 6.1. (6 faz, viac questovych liniek)
+// NPC ciele eventu (8, v poradi z vlakna):
+//   Elf Buddy, Stocking Hunter, Reindeer Chopper, Nice Noelle, Naughty Noelle,
+//   Frostfin, Merry Moray, Black Ice Swallower
+//
+// Ice Floe / Atlantis Ice Floe (shipwreck-type harpunove ciele) a questove
+// prvky bez popisu (Evil Snowman, Christmas Tree, Captain Snowman) su
+// vynechane - pozri rozhodnutie v konverzacii (27.11.2026).
+//
+// PLACEHOLDER nizsie - caka na realne bitmapy. Postup zachytenia:
+// pouzi SCAR Divi bitmap capture nastroj na obrazok NPC lode na mori (rovnako
+// ako pri ostatnych eventoch v tomto priecinku), vloz base64 string sem namiesto
+// 'DOPLN_REALNU_BASE64_BITMAPU_SEM', a over Tolerance/OffsetX/OffsetY podla
+// realnej velkosti/stredu bitmapy (hodnoty nizsie su len odhad).
+// ODKOMENTOVAT az po doplneni realnej base64 bitmapy nizsie - a to RIADOK PO
+// RIADKU, len pre tie NPC, ktore uz maju realnu bitmapu - neplatny retazec by
+// spadol na TSCARBitmap.Create pri starte skriptu (LoadTargetBitmaps bezi hned
+// na zaciatku, nie je chranene try/except).
+// =============================================================================
+
+ AddTargetBitmap (ttNPC, 'Elf_Buddy', 'The Santa Course', 0,
+    'deNoTZ2BhCM3Mq5q5QUlNVFFFCIjS6nrzu2YrK' +
+    'guWT10ZnJKpoCwIRGn1PUlVbUBGycSlIem5EEHfuMTKGesUlAQjckvQDIkvayi' +
+    'dtAxiSEhaNpChCDGkshWoMa9rdkxxDYohyoLBqVkQQ6xc7WzcHX1i45uXHIjMK' +
+    'wWaltsxM62hz9TW1DMiomb2JohLwrMKa+ZstnKzt3S1y2jshxhi6+kCNKR1xWE' +
+    'gall+qGb2ZqAJKhoSQENcg4MaF+7uWHsK6IW0+l6gIUAnaRkoAz3bu/Fiy/KDQ' +
+    'H9VTF8LcRUAcGJjcQ==', 100, 3, -25);
+
+ AddTargetBitmap (ttNPC, 'Stocking_Hunter', 'The Santa Course', 3,
+    'deNoTZ2BhqJ61MTgtR1FFCILiSuoKe+cDGUoqQ' +
+    'j0bzpnaGiupCumbarSuOAxkAFFe56zo/HJlNWEgSq/vTq5uBzKqZ4INURaCILg' +
+    'hQNS98byprQmQoWcCMgRiMtCQqPxyoGnKqkLpdd3JVW1ABtiQbAVlQQiKLakr6' +
+    'JmvqCwIRECXeEfHmNqbR+aVTtp1G2IyyJC8coir0sCGKOEwBMKOKazq3nC2feU' +
+    'xoJvr5+8AmyyU1wEyBGIg3BAAh5xWOw==', 100, -8, -25);
+
+ AddTargetBitmap (ttNPC, 'Reindeer_Chopper', 'The Santa Course', 0,
+    'deNoTZ2BhKOiek9HYp6wmjIbCswuL+hdB2H4Ji' +
+    'VWz1gMZcSW1QPVwNTltU5MqW4CMiNyi5qX7zRxM4VL65lq4DAnLyq+YuhqusmT' +
+    'C4uj8ciDD2FofqKCwd75LkK+Fg7lXVGTppKW4DLF2tetef9YvPkHPVA2osmfDe' +
+    'Uc/T6C4irqwjbtdduvk1uWHOtecrJmzOaGsHiiI1RAgCkxKrV+wo23FkabFe4N' +
+    'SMiCCAPg+WLI=', 100, -5, -25);
+
+// AddTargetBitmap (ttNPC, 'Nice_Noelle', 'The Santa Course', 0,
+//     'DOPLN_REALNU_BASE64_BITMAPU_SEM', 75, 0, -25);
+
+// AddTargetBitmap (ttNPC, 'Naughty_Noelle', 'The Santa Course', 0,
+//     'DOPLN_REALNU_BASE64_BITMAPU_SEM', 75, 0, -25);
+
+// AddTargetBitmap (ttNPC, 'Frostfin', 'The Santa Course', 0,
+//     'DOPLN_REALNU_BASE64_BITMAPU_SEM', 75, 0, -25);
+
+// AddTargetBitmap (ttNPC, 'Merry_Moray', 'The Santa Course', 0,
+//     'DOPLN_REALNU_BASE64_BITMAPU_SEM', 75, 0, -25);
+
+// AddTargetBitmap (ttNPC, 'Black_Ice_Swallower', 'The Santa Course', 0,
+//     'DOPLN_REALNU_BASE64_BITMAPU_SEM', 75, 0, -25);

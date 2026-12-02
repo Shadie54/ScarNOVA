@@ -1,0 +1,42 @@
+// =============================================================================
+// EVENT: Magellan's Debt
+// Zdroj: https://board-en.seafight.com/threads/magellans-debt.187185/ (FAQ)
+// NPC ciele eventu (lovia sa na mapach 6-60, elitna municia):
+//   Sequeira, Serrao, Cartagena, Subgellan
+//
+// PLACEHOLDER nizsie - caka na realne bitmapy. Postup zachytenia:
+// pouzi SCAR Divi bitmap capture nastroj na obrazok NPC lode na mori (rovnako
+// ako pri ostatnych eventoch v tomto priecinku), vloz base64 string sem namiesto
+// 'DOPLN_REALNU_BASE64_BITMAPU_SEM', a over Tolerance/OffsetX/OffsetY podla
+// realnej velkosti/stredu bitmapy (hodnoty nizsie su len odhad, prevzate z
+// podobnych NPC v terror_from_the_deep.scar).
+// ODKOMENTOVAT az po doplneni realnej base64 bitmapy nizsie - a to RIADOK PO
+// RIADKU, len pre tie NPC, ktore uz maju realnu bitmapu - neplatny retazec by
+// spadol na TSCARBitmap.Create pri starte skriptu (LoadTargetBitmaps bezi hned
+// na zaciatku, nie je chranene try/except).
+// =============================================================================
+
+ AddTargetBitmap (ttNPC, 'Sequeira', 'Magellan''s Debt', 1,
+     'deNqTYGBh4HTO5nQCIZngGpfy+VP2PQGyw9rXZ' +
+    '87YnzBhBxwBBSM6N8T2boUo1k7obN10A8KuX33JNGuSSkwLp3MOREQqsKp5wzV' +
+    'OpyyfumUZM/ZzOGaBUSaEEdi8OnXKbg6nLKAC7YQOsDlAdnbd6ktmOZNLFp10r' +
+    'VygGt2sFNnkXbOkYc1loErtxM6OLbcdS+ZIBlQqRzZ41y4FmmaWNbl98y3jjAn' +
+    'KkY2BzauAbLA5WcULj/s3rPBtWFGy+GTb5psdW24VLjhmkjERYrtV/vTiRSeAz' +
+    'mtYezl16h6wqzIjOjZ0br3duvEG0Byge4A2ApF90cymdVcAe3t77w==', 75, 25, -35);  
+    
+ AddTargetBitmap (ttNPC, 'Sequeira', 'Magellan''s Debt', 3,        
+     'deNqTYGBhUFEXhiBjG4OQ9Kype+4D2cnVrUV9C' +
+    '7Nbp8CRqoZIam1HZtMEIAOIHH1cu9adhrBblh30jAi1crGGG2VkpdOx+gSQEV1' +
+    'QXtS/ECquIQxWL5xQVl/QPRuLOcsPekWFV8/aEJqRbe1qY+lkGZVX0rr8MFCvo' +
+    '697z4bzQSnpRpa6Vs5W0fllQEHPiLDuDefcw4KsXKwSSuuAbIg51bPWxxVVRRd' +
+    'UVM/e2LX+DFBj5Yy17mHBEGf4xsVVz94AdF7biiP53XMggqk1Hb2bLnStPZ1QV' +
+    'gd3T2BScvvKowBO52ef', 75, 25, -35);
+
+// AddTargetBitmap (ttNPC, 'Serrao', 'Magellan''s Debt', 0,
+//     'DOPLN_REALNU_BASE64_BITMAPU_SEM', 75, 0, -25);
+
+// AddTargetBitmap (ttNPC, 'Cartagena', 'Magellan''s Debt', 0,
+//     'DOPLN_REALNU_BASE64_BITMAPU_SEM', 75, 0, -25);
+
+// AddTargetBitmap (ttNPC, 'Subgellan', 'Magellan''s Debt', 0,
+//     'DOPLN_REALNU_BASE64_BITMAPU_SEM', 75, 0, -25);

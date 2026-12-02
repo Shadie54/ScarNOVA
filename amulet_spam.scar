@@ -1,0 +1,32 @@
+program AmuletSpam;
+
+// =============================================================================
+// AMULET_SPAM.SCAR
+// Jednoduchy testovaci skript - dookola stlaca klavesu 5 (amulet), s cakanim
+// na jeho cooldown medzi jednotlivymi stlaceniami. Nezavisly od ostatnych
+// ScarNOVA suborov (ziadne {$I includes\...}) - sluzi len na rychly
+// test/diagnostiku, nie je sucastou bota.
+//
+// Cooldown amuletu je cca 15s (zadane uzivatelom) - nizsie COOLDOWN_MS = 15000
+// + nahodna rezerva SAFETY_MARGIN_BASE_MS + Random(SAFETY_MARGIN_RANDOM_MS)
+// = 750 az 1250ms (aby stlacenie nepriselo tesne pred koncom cooldownu a hra
+// ho neignorovala, a zaroven to nebolo vzdy presne rovnake oneskorenie).
+// Uprav konstanty podla potreby.
+//
+// Spustenie: hra musi byt aktivne okno (focus).
+// Zastavenie: Stop tlacidlo v SCAR Divi (skript bezi v nekonecnej slucke).
+// =============================================================================
+
+const
+  KEY_5 = 53;   // amulet (quickbelt slot 5)
+
+  COOLDOWN_MS = 15000;            // cooldown amuletu (cca 15s - uprav podla presnej hodnoty)
+  SAFETY_MARGIN_BASE_MS = 750;    // zakladna rezerva, aby stlacenie neprislo este pocas cooldownu
+  SAFETY_MARGIN_RANDOM_MS = 3650;  // + nahodnych 0..SAFETY_MARGIN_RANDOM_MS navyse (jitter)
+
+begin
+  repeat
+    PressVKey(KEY_5);
+    Wait(COOLDOWN_MS + SAFETY_MARGIN_BASE_MS + Random(SAFETY_MARGIN_RANDOM_MS));
+  until false;
+end.

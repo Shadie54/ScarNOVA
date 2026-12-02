@@ -104,18 +104,19 @@ TQuickbeltSetup = record
 end;
 
 // ==========================================================================
-// TARGET LOADOUT — per-NPC/Monster/Loot nastavenia (Fáza A: IMPLEMENTOVANÉ)
+// TARGET LOADOUT — per-NPC/Monster/Loot nastavenia (Fáza A aj B: IMPLEMENTOVANÉ)
 // ==========================================================================
 
 TTargetLoadout = record
   VariantName: string;       // väzba na TTargetBitmap.VariantName (nie FK, len string match)
-  AllowSteal: boolean;       // placeholder, zatiaľ bez logiky v combat (Fáza B)
-  AllowBoard: boolean;       // zatiaľ globálne, toto by urobilo per-NPC (Fáza B)
-  AllowFollow: boolean;      // UI vrstva nad SetMobileVariantEnabled (Fáza B)
-  AllowBastion: boolean;     // placeholder (Fáza B)
-  AmmoSlotIndex: integer;    // 0 = žiadna, inak POZIČNÝ index do zoznamu vyplnených
-                              // ammo/harpoon QB slotov v momente uloženia (NIE fixný
-                              // index do Config.QB.Slots) - pozri poznámku nižšie
+  AllowSteal: boolean;       // placeholder, zatiaľ bez logiky v combat
+  AllowBoard: boolean;       // zatiaľ globálne, toto by urobilo per-NPC
+  AllowFollow: boolean;      // UI vrstva nad SetMobileVariantEnabled (Fáza B: zapojené)
+  AllowBastion: boolean;     // UI vrstva nad SetBastionVariantEnabled (Fáza B: zapojené)
+  AmmoIdentifier: string;    // '' = žiadna, inak stabilný Identifier konkrétnej munície
+                              // (QuickbeltItems[].Identifier) - hľadá sa v CELOM Quickbelte
+                              // podľa identity, NIE podľa slotu/pozície (zmena 29.8.2026,
+                              // nahradzuje pôvodné AmmoSlotIndex: integer) - pozri poznámku nižšie
   ItemSlots: array[1..10] of boolean;  // ktoré QB sloty (1-10, priamy index) sú
                                          // aktívne pre toto NPC
 end;
@@ -276,19 +277,28 @@ begin
   ThreadSafeCall('LoadBMList_Wrapper', v);
 end;
 ```
-Rovnaký vzor: `LoadQBConfig_Wrapper`→`LoadQBConfig_SafeCall`, a od
-zavedenia TTargetLoadout aj `LoadDynList_Wrapper`→`LoadDynList_SafeCall`
-(`LoadDynList` teraz tiež mení `TComboBox` obsah — `CmbAmmoTop`/`CmbAmmo`
-per riadok — takže vyžaduje rovnakú ochranu; bez nej sa munícia po
-načítaní zobrazovala nekonzistentne, kým používateľ nevykonal manuálnu
-zmenu na Quickbelt tabe, potvrdené testovaním).
+Rovnaký vzor: `LoadQBConfig_Wrapper`→`LoadQBConfig_SafeCall`.
 
-**Poradie načítania v `ApplySettingsToForm` je KRITICKÉ:**
-`LoadQBConfig_SafeCall` sa MUSÍ volať **PRED** `LoadDynList_SafeCall`
-(t.j. pred NPC/Monsters/Loot). Dôvod: riadky NPC/Monsters/Loot pri
-zobrazovaní vyplňujú muníciu/itemy zo živého stavu Quickbelt UI — ak by
-Quickbelt ešte nebol načítaný, munícia/itemy by ostali prázdne až do
-prvej manuálnej zmeny na Quickbelt tabe.
+**POZOR — táto poznámka bola tu už dávnejšie zapísaná ako plán/predpoklad
+("`LoadDynList` treba obaliť rovnako"), ale reálne to nikdy nebolo
+implementované** — presne toto bola príčina zamrznutia SCAR Divi objavená
+a opravená 29.8.2026 (podrobný rozbor pozri v sekcii "ThreadSafeCall a
+živé UI kontrolky pred zobrazením formulára"). Skutočný stav (teraz
+implementovaný v `07_settings.scar`):
+
+- `LoadDynList` (×3, pre NPC/Monsters/Loot) beží cez wrapper
+  `LoadAllDynLists_Wrapper`→`LoadAllDynLists_SafeCall` a volá sa **PRED**
+  `LoadQBConfig_SafeCall` — v tomto bode Quickbelt ešte nie je načítaný,
+  takže munícia/itemy v riadkoch ostanú dočasne prázdne/neaktuálne. To je
+  v poriadku, lebo:
+- `RefreshAllDynListsFromQB` (existujúca funkcia, pôvodne volaná len z
+  `QBCategoryChange`/`QBItemChange`) beží cez nový
+  `RefreshAllDynListsFromQB_SafeCall` a volá sa **PO**
+  `LoadQBConfig_SafeCall` — tá už so správne načítaným Quickbeltom
+  prekreslí muníciu/itemy vo všetkých troch zoznamoch nanovo.
+
+Skutočné poradie v `ApplySettingsToForm` teda je: `LoadAllDynLists_SafeCall`
+→ (BM) → `LoadQBConfig_SafeCall` → `RefreshAllDynListsFromQB_SafeCall`.
 
 **Ešte jeden dôsledok:** priame programové priradenie `TComboBox.ItemIndex`
 (ako to robí `LoadQBConfig`) **NEVYVOLÁVA `OnChange`** (na rozdiel od
@@ -372,6 +382,65 @@ budúcich podobných UI prvkoch.
 Táto architektúra (pool/data separation + stránkovanie namiesto scrollu)
 je teraz použitá v `TDynList` aj `TBonusMapListUI` a mala by byť
 **vzorom pre akýkoľvek budúci podobný dynamický zoznam** v projekte.
+
+---
+
+## ThreadSafeCall a živé UI kontrolky PRED zobrazením formulára — DÔLEŽITÉ POUČENIE (aplikuje sa všade)
+
+**Kontext:** pri redesigne munície (`AmmoSlotIndex` → `AmmoIdentifier`,
+pozri "TTargetLoadout" nižšie) sa opakovane objavovalo **zamrznutie SCAR
+Divi** pri načítaní existujúcich riadkov zo `settings.ini` — nezávisle od
+toho, akú logiku výberu munície funkcia používala (skúšané aj s pôvodným
+pozičným prístupom, aj s viacerými verziami identity-based prístupu).
+Diagnostikované cez izolované testy (`TestSuite.scar`, postupne mimo
+projektu aj priamo s produkčným kódom cez dočasný `test_broken_includes\`)
+29.8.2026.
+
+### Čo bolo zistené
+
+- `DynListReposition` (volaná z `LoadDynList` aj `RefreshAllDynListsFromQB`)
+  volá `DynListRefreshRowAmmoCombo`, ktorá robí
+  `list.CmbAmmo[idx].Items.Assign(...)` a `list.CmbAmmo[idx].ItemIndex := ...`
+  na **živom `TComboBox`**.
+- Tieto volania nastávajú z `ApplySettingsToForm` — teda **PRED**
+  `ConfigForm_SafeShowModal` (formulár ešte nebol nikdy zobrazený).
+  `CmbAmmo[idx]` je navyše zanorený v `TTabSheet` (NPC/Monsters/Loot
+  záložka), ktorá **nie je aktívna** — jej okno (handle) preto ešte
+  neexistuje.
+- `Items.Assign`/`ItemIndex :=` si v takom prípade vynúti vytvorenie okna
+  "na počkanie" (kaskáda cez rodičov, ktorí tiež ešte nemajú handle). Ak sa
+  to deje **mimo `ThreadSafeCall`** (teda priamo zo script-threadu, nie z
+  GUI vlákna), SCAR Divi **zamrzne** — rovnaký mechanizmus, aký si už
+  predtým vynútil `ThreadSafeCall` aj pri `LoadQBConfig`/`LoadBMList`
+  (vytváranie kontroliek a `ItemIndex :=` na `TComboBox`).
+- Potvrdené 3-fázovým izolovaným testom (`TestSuite.scar`, postupne
+  prepisovaný): (1) čisto jazyková/dátová logika — string pole vnorené v
+  recorde — nezamŕza; (2) syntetický formulár s plytkou hierarchiou a
+  kontrolkou, ktorá dostala `Parent`/vlastnosti hneď pri vytvorení,
+  nezamŕza ani mimo `ThreadSafeCall`; (3) presná kópia produkčného kódu
+  (dočasne skopírovaná do `test_broken_includes\`) s minimálnymi
+  fabrikovanými dátami **zamrzne presne na `Items.Assign`** bez
+  `ThreadSafeCall`, a **prejde bez problémov** s ním.
+
+### Finálne riešenie (implementované v `07_settings.scar`)
+
+`ApplySettingsToForm` už nevolá `LoadDynList` (×3) ani
+`RefreshAllDynListsFromQB` priamo — obe idú cez `ThreadSafeCall`:
+`LoadAllDynLists_SafeCall` (wrapper okolo 3× `LoadDynList`) a
+`RefreshAllDynListsFromQB_SafeCall`. Poradie volaní v rámci
+`ApplySettingsToForm` zostáva nezmenené (dynamické zoznamy sa načítajú
+PRED Quickbeltom, `RefreshAllDynListsFromQB` až PO ňom — pozri
+"Perzistencia" pri `TTargetLoadout` nižšie).
+
+**Všeobecné pravidlo pre budúcnosť:** akákoľvek funkcia, ktorá počas
+načítania nastavení (`ApplySettingsToForm`, teda PRED zobrazením
+formulára) mení vlastnosť živej VCL kontrolky, ktorá interne vyžaduje
+existenciu okna (najmä `TComboBox.Items`/`ItemIndex`, potenciálne aj iné
+kontrolky v ešte nezobrazenej záložke), **musí bežať cez `ThreadSafeCall`**
+— nezáleží na tom, aká dátová/výberová logika sa okolo toho nachádza.
+Jednoduché vlastnosti bez potreby handle (`TCheckBox.Checked`,
+`Top`/`Left`/`Visible`) sú mimo `ThreadSafeCall` naďalej v poriadku
+(overené existujúcim stabilným kódom `DynListReposition`).
 
 ---
 
@@ -523,7 +592,7 @@ a preskočí slot, ak uložený `Identifier` už neexistuje v aktuálnom
 
 ---
 
-## TTargetLoadout — rozšírenie NPC/Monsters/Loot (Fáza A: IMPLEMENTOVANÉ)
+## TTargetLoadout — rozšírenie NPC/Monsters/Loot (Fáza A aj B: IMPLEMENTOVANÉ)
 
 **Kontext:** NPC/Monsters/Loot záložky (`TDynList`) pôvodne zobrazovali
 len `checkbox + názov + X`. Fáza A rozšírila každý riadok o mechaniky
@@ -540,14 +609,19 @@ Pozri `TTargetLoadout` v sekcii "Kľúčové typy" vyššie. Uložené v
 spoločný zoznam pre všetky tri kategórie** (NPC riadky prvé, potom
 Monsters, potom Loot; poradie vzniká pri zápise v `ShowConfigForm`).
 
-**AmmoSlotIndex — dôležitá poznámka o sémantike:** hodnota **NIE JE**
-priamy index do `Config.QB.Slots[]`. Je to **pozičný** index do zoznamu
-aktuálne vyplnených ammo/harpoon Quickbelt slotov (rovnaký zoznam, aký
-zobrazuje `CmbAmmoTop`/`CmbAmmo` dropdown v danom momente). Ak sa
-medzičasom zmení obsah/poradie Quickbeltu, uložený `AmmoSlotIndex` môže
-po znovunačítaní ukazovať na iný slot, než bol pôvodne zvolený — rovnaké
-obmedzenie má aj samotný UI combobox. Pre Fázu A (len UI a dáta) je to
-akceptovateľné; Fáza B bude aj tak celý mechanizmus prepájať nanovo.
+**AmmoIdentifier — dôležitá poznámka o sémantike (zmenené 29.8.2026,
+pôvodne `AmmoSlotIndex: integer`):** hodnota je **stabilný identifikátor**
+konkrétnej munície (`QuickbeltItems[].Identifier`), NIE pozícia ani číslo
+slotu. Hľadá sa v CELOM aktuálnom Quickbelte podľa identity pri každom
+zobrazení/použití (`DynListRefreshRowAmmoCombo` v UI,
+`ResolveAmmoIdentifierToVKKey` v behu) — presun tejto munície do iného
+slotu teda priradenie NPC neodpojí. Ak sa munícia s daným identifikátorom
+v Quickbelte nenájde vôbec (odobratá/premenovaná), zobrazenie/použitie sa
+len dočasne vynechá — **uložená hodnota sa nikdy nezmení sama od seba**
+("uložené dáta majú prioritu", explicitné rozhodnutie oproti pôvodnému
+pozičnému `AmmoSlotIndex`, ktoré bolo krehké voči zmene poradia
+Quickbeltu — pri presune munície do iného slotu si ukazovalo na iného,
+neúmyselne priradeného, koho).
 
 ### UI implementácia (06_configform.scar)
 
@@ -582,9 +656,9 @@ ktorá pre všetky tri (`NPCList`/`MonstersList`/`LootList`) zavolá:
 1. `DynListRebuildAmmoTop` — prekreslí horný munícia dropdown.
 2. `DynListRebuildItemTop` — prekreslí horný item-box.
 3. `DynListRefreshAllRowsAmmoCombo` — pre KAŽDÝ existujúci riadok
-   znovu naplní `CmbAmmo.Items` (zachová výber podľa textu, ak stále
-   existuje; inak fallback na uložený `Loadouts[idx].AmmoSlotIndex`,
-   inak index 0).
+   znovu naplní `CmbAmmo.Items` a výber nastaví podľa identity
+   (`Loadouts[idx].AmmoIdentifier` vyhľadané v aktuálnom zozname
+   `AmmoIdentifiers[]`), nie podľa predchádzajúceho textu v comboboxe.
 4. `DynListReposition` — prekreslí celý zoznam (vrátane `ChkQBItem`
    itemov v riadkoch, ktorých `Checked` stav sa berie z perzistentného
    `Loadouts[idx].ItemSlots[slot]`, nie z aktuálneho UI stavu).
@@ -649,29 +723,40 @@ end;
 `SaveDynList`/`LoadDynList` rozšírené o loadout polia v **tej istej**
 INI sekcii ako `NPCList`/`MonstersList`/`LootList` (žiadna nová sekcia).
 Formát per riadok `i`: `Steal{i}`, `Board{i}`, `Follow{i}`, `Bastion{i}`
-(0/1), `AmmoSlot{i}` (integer), `ItemSlots{i}` (10-znakový reťazec
+(0/1), `AmmoId{i}` (string, `QuickbeltItems[].Identifier` — pozri
+poznámku o sémantike vyššie), `ItemSlots{i}` (10-znakový reťazec
 `'0'`/`'1'`, kompaktnejšie než 10 samostatných kľúčov). Ak
 `ItemSlots{i}` reťazec nemá dĺžku presne 10 (zastaraný/poškodený
 záznam), fallback je všetko `false` + `LogWarn`.
 
-`LoadDynList` teraz mení `TComboBox` obsah (cez `DynListReposition`),
-preto beží cez `LoadDynList_Wrapper`/`LoadDynList_SafeCall`
-(`ThreadSafeCall`) — musí byť volaná **PO** `LoadQBConfig_SafeCall`
-(pozri vyššie).
+`ApplySettingsToForm` volá `LoadDynList` (×3, cez wrapper
+`LoadAllDynLists_SafeCall`) **PRED** `LoadQBConfig_SafeCall`, a následne
+`RefreshAllDynListsFromQB` (cez `RefreshAllDynListsFromQB_SafeCall`) **PO**
+ňom — obe cez `ThreadSafeCall`; dôvod pozri v sekcii "ThreadSafeCall a
+živé UI kontrolky pred zobrazením formulára" vyššie.
 
 ### Rozdelenie na fázy
 
 - **Fáza A (HOTOVÁ):** `TTargetLoadout` typ + plné UI rozšírenie
   (Steal/Board/Follow/Bastion checkboxy, živá munícia, živý item-
-  checklist) + uloženie do `Config` + perzistencia do INI. Žiadna
-  zmena v `30_combat.scar`/`40_state.scar` — Steal/Board/Bastion sú
-  stále len UI placeholder bez reálnej logiky behu. `AllowFollow`
-  sa **ešte nenapája** na `SetMobileVariantEnabled` (to je Fáza B).
-- **Fáza B (neskôr, samostatná téma, NEZAČATÁ):** Napojenie
-  `AmmoSlotIndex`/`ItemSlots`/`AllowFollow` do reálneho behu bota
-  (nahradenie `ConfigureAmmoVariants`, aktivácia
-  `SetMobileVariantEnabled`, prípadne Steal/Board/Bastion logika
-  vrátane budúcej kontroly HP cieľa pre Steal).
+  checklist) + uloženie do `Config` + perzistencia do INI.
+- **Fáza B (HOTOVÁ):** `ApplyTargetLoadoutsToRuntime`
+  (`13_detection_targets.scar`, volaná zo `ShipwreckBot.scar` hlavného
+  bloku hneď po `ProcessConfig`) prejde `Config.TargetLoadouts[]` a
+  premietne:
+  - `AllowFollow` → `RegisterMobileVariant`/`SetMobileVariantEnabled`
+    (nahradzuje pôvodnú natvrdo napísanú `ConfigureMobileTargets`).
+  - `AllowBastion` → `RegisterBastionVariant`/`SetBastionVariantEnabled`.
+  - `ItemSlots[1..10]` → `RegisterItemSlotsVariant`/`SetItemSlotEnabled`
+    (číta `TryUseCombatItems`, `30_combat.scar`).
+  - `AmmoIdentifier` → `ResolveAmmoIdentifierToVKKey` (hľadá identifikátor
+    v celom aktuálnom Quickbelte, nie podľa pozície/slotu) →
+    `RegisterAmmoForVariant` (nahradzuje pôvodnú natvrdo napísanú
+    `ConfigureAmmoVariants`).
+  `AllowSteal`/`AllowBoard` **zostávajú len UI placeholder** — žiadna
+  reálna logika v `30_combat.scar`/`40_state.scar` (Board je zatiaľ
+  globálne, Steal by navyše potrebovalo kontrolu HP cieľa; budúca
+  samostatná téma).
 
 ---
 
@@ -848,7 +933,11 @@ pre budúce použitie farebných/bitmapových vyhľadávacích funkcií:
   za behu (nie v pôvodnom `ConfigForm_Init`) treba zvážiť, či daný typ
   kontrolky vyžaduje `ThreadSafeCall` wrapper. **Rovnaké obmedzenie platí
   aj pre MODIFIKÁCIU existujúcich `TComboBox` (napr. `.Items`, `.ItemIndex`)
-  z kontextu mimo `ThreadSafeCall`** — pozri `LoadDynList_SafeCall`.
+  z kontextu mimo `ThreadSafeCall` — vrátane comboboxu v ešte nezobrazenej
+  (neaktívnej) záložke, kde ešte ani nemá vytvorené okno (handle)** —
+  pozri `LoadAllDynLists_SafeCall`/`RefreshAllDynListsFromQB_SafeCall` a
+  detailný rozbor v sekcii "ThreadSafeCall a živé UI kontrolky pred
+  zobrazením formulára".
 - Čítanie hodnôt z UI kontroliek (napr. `TComboBox.ItemIndex`) PO
   `FreeForm` na rodičovskom formulári tiež spôsobuje deadlock — treba
   si potrebné hodnoty vždy skopírovať do obyčajných premenných/Config

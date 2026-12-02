@@ -45,6 +45,11 @@ begin
         begin
           LogInfo('TryHuntCategory: glitzy zobraný.');
           Result := true;
+        end
+        else if CollectCollectibles then
+        begin
+          LogInfo('TryHuntCategory: zbierate¾ný predmet zobraný.');
+          Result := true;
         end;
       end;
   end;
@@ -117,6 +122,10 @@ begin
   end;
 
   CheckAndClosePopups;
+
+  // Ulohy (Ulohy zalozka) - nezavisly spustac "item + podmienka = vykonaj",
+  // bezi v UPLNE KAZDOM tiku (aj mimo boja - idle, navigacia, oprava).
+  TryUseTaskItems;
 
   if ElapsedMs - LastPanelCheckTime >= PANEL_REOPEN_CHECK_INTERVAL_MS then
   begin

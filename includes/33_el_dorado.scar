@@ -237,6 +237,13 @@ var
 begin
   Result := false;
 
+  // Throttling po unikovom manevri nizsie - ak sme pred chvilou unikali
+  // (predosly pokus bol prerusovany, typicky utokom NPC), neskusaj znova
+  // skok hned na dalsom ticku, lod este nemusela stihnut odplavat z
+  // dostrelu. Pockaj aspon EL_DORADO_RETRY_COOLDOWN_MS.
+  if ElapsedMs - LastElDoradoEscapeTime < EL_DORADO_RETRY_COOLDOWN_MS then
+    Exit;
+
   if not IsTalentReady then
     Exit;
 
@@ -250,7 +257,17 @@ begin
 
   if not IsCountdownVisible then
   begin
-    LogWarn('TryEnterChestMap: countdown sa nespustil.');
+    LogWarn('TryEnterChestMap: countdown sa nespustil - pravdepodobne pod utokom. Unikam.');
+
+    // OPRAVA: bez tohto unikala lod opakovane na tom istom mieste - ak
+    // bola pricina "pod utokom", skok zlyhaval znova a znova (presny ten
+    // isty princip ako pri HandleForceRepair v 31_repair.scar).
+    if Random(2) = 0 then
+      LongRangeTravel
+    else
+      EdgeRun;
+    LastElDoradoEscapeTime := ElapsedMs;
+
     Exit;
   end;
 
@@ -283,7 +300,16 @@ begin
   if elapsed < CHESTMAP_COUNTDOWN_MIN_MS then
   begin
     LogWarn('TryEnterChestMap: countdown skoncil predcasne (' + IntToStr(elapsed) +
-            'ms < ' + IntToStr(CHESTMAP_COUNTDOWN_MIN_MS) + 'ms) - pravdepodobne prerusenie.');
+            'ms < ' + IntToStr(CHESTMAP_COUNTDOWN_MIN_MS) + 'ms) - pravdepodobne prerusenie (utok). Unikam.');
+
+    // Rovnaka OPRAVA ako vyssie pri "countdown sa nespustil" - predcasne
+    // prerusenie je este jednoznacnejsi signal, ze sme pod palbou.
+    if Random(2) = 0 then
+      LongRangeTravel
+    else
+      EdgeRun;
+    LastElDoradoEscapeTime := ElapsedMs;
+
     Exit;
   end;
 
@@ -561,6 +587,10 @@ begin
     end;
   end;
 
-  SetZoomLevel(100);
+  // Navrat na klasicke more - obnov povodny zoom pouzivatela (Config.ZoomLevel),
+  // nie natvrdo 100% ako predtym (26.10.2026) - inak by po El Dorade ostal
+  // zoom ticho na 100% bez ohladu na nastavenie, co by pokazilo prepocet
+  // vreciek (FindAttackPosition, 30_combat.scar) pri nasledujucom boji.
+  SetZoomLevel(Config.ZoomLevel);
   LogInfo('=== Truhlickova mapa: koniec, celkovo pokusov o zber: ' + IntToStr(totalAttempted) + ' ===');
 end;

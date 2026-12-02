@@ -329,5 +329,7 @@ begin
   until not IsOnBonusMap;
 
   LogInfo('=== Bonusová mapa dokonèená, návrat na klasické more ===');
-  SetZoomLevel(100);
+  // Obnov povodny zoom pouzivatela (Config.ZoomLevel), nie natvrdo 100%
+  // ako predtym (26.10.2026) - rovnaky dovod ako pri El Dorade (33_el_dorado.scar).
+  SetZoomLevel(Config.ZoomLevel);
 end;

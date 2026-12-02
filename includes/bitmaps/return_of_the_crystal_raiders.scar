@@ -1,0 +1,42 @@
+// =============================================================================
+// EVENT: Return of the Crystal Raiders
+// =============================================================================
+AddTargetBitmap(ttNPC,'Crystal_Raider','Return of the Crystal Raiders', 0,
+    'deNql0DFrwlAYhWFHN9dMpUGRXAgtwQwGhNJQK' +
+    'xRCICLoICihUJqhlVIXcVCjUMgoHYrQqQgObm7+OE9ymktI26nwcknCky8fKRV' +
+    'KBVUT/tCbvPqs3/Peli+H3VqGWzw0TENoIodzkpjebrYUTUTT4COaoMN+Q7BaP' +
+    'EvcbTvMqKqO51JuPyOUnUkjdMGA42lJWYzJ0vwHxyb1/PpPSTwLx5v3UIaZxLz' +
+    'Irm1f2/gbwehBYu4AkNsET4iL54bVdNivC0Au50/91ZqY/YXpH7+OSqWI3NsbZ' +
+    'NaqeqN11bv3RiFOq2Eh/fKCme6AOOj4wMm1yGH5ilK/I8bM9BQI8+MzGSiHu8E' +
+    'YIBvx9yvpAuhMLQOfAHHM4Yk=', 75, 0, 0);
+AddTargetBitmap(ttNPC,'Crystal_Raider','Return of the Crystal Raiders', 0,
+    'deNqVkj1Lw1AUhjM6CC106eASCMFAhQYL7QEhN' +
+    'lwoStPonWqXKqX4UXBQ2s2hEhwkk+0v6N7R/+eLbzlcxKXwcLgn9zkv50IqXsU' +
+    'bPc7K91eQ51ncEZfqkR+dSjqwqESSBN9hkj+yQjk+CSUxxNocaNs2vYMgctlX9' +
+    'puigk79K9uLlFduJtvp0xSsPwuFa+BqdjdyfbSuxqko8OPjHdl5WzqiYA2G40A' +
+    'oQwM4qHk2GLoaw8VkGqvJyf0ifVu7D+QgZGYW8wmghso1GKj5jZaUXyV5eHlOb' +
+    'wSEQa1+6Em3vt18g9txZq4uwQT/xq8GTD9vdUMAGRUygImqMhy/EbNSI5QJ5d6' +
+    '1haOojGWYifpRLJerEvwAiH+2Nw==', 75, 0, 0);
+AddTargetBitmap(ttNPC,'Crystal_Raider','Return of the Crystal Raiders', 0,
+    'deNqVzjFLw1AUhuH+g64ZOhgo4oUgXAzW2Ihwr' +
+    'QgBKXSQWAhEikNpOwWnbhKc/NG+4ZNDSVyEl3Bon3O449F4tJg7N42I4Xgo2o8' +
+    'd1a9LYshv0mgSMR+rUBUpRtUvGZh/xWwLTGDiJszqYRK+vzrnsg6S4Z7XS+Kzz' +
+    'rdvYbPMrGZfrVdPIfcM6vuz4Zvf5dEkDrdeDTFMkur3Ev8vbA+ILxwrSDIpzC9' +
+    'gssvU+cHNP5+hfNpVlqvddkMa+Ooy19QpXjwGAGnAI9uvxrAStmyrd3mIkRYPJ' +
+    'udnKp46cknX5XWWPhR8s+e1SvwsOWXaSn69DCvaEv4BL0/CTg==', 75, 0, 0);  //30   
+AddTargetBitmap(ttNPC,'Crystal_Raider','Return of the Crystal Raiders', 0,
+    'deNqd0NFmw1Acx/G+QW93W3bRQ41wJs1kQp0Kh' +
+    '6j2rrOLTYwSYxelKuwBZnrT0LfYY+y59t1+/MU2uxhf8a98zj9Jh4PhIL3KqQh' +
+    'lMp0Rg7/0qggFpf7CTVy49vQHjsvIFYnXkaKsSExHJN3YaUjGI0vYZB/Lm8zWz' +
+    'U9szHAaVz7NuP4bV8vKPlBH+Dd4OpI4lZcL2myfTsdnVe9bykMkN0ksfm6ah8+' +
+    '+8PvbKxkWsBb3NbJ7aZF4yta13RJmUMxIYZjSLZbb0+199Brxts7m8WbXMszmg' +
+    'c7OHfWH5vFOH4i0+tikYW0mNtO3zWLdoSXbDGsOHcOvjJg/ACp0u3E=', 75, 0, 0);  
+AddTargetBitmap(ttNPC,'Crystal_Vuur','Return of the Crystal Raiders', 0,
+    'deNpjZRBkqM6NsjfVA6LOsmQgAnIVZSQg3Omdx' +
+    'bEhLkAuEFWnBgG5liaGAgIcctJiQa6WQARkALlApKYoZ2Oig58LYcO53DwcECQ' +
+    'hJgw0H84V4ONF5gLZEAVAJCYiACRFlHXd1dWAyImFQ4KFw0pOxTfIBc51kpAAM' +
+    'iAIjQtkZxtqKnJwQJCLsc7eRS0AF0cnjA==', 75, 0, 40);
+AddTargetBitmap (ttNPC, 'Crystal_Vuur','Return of the Crystal Raiders', 0,
+    'deNpjZ2Bl0OTgUFRR9JIUAyIgQ4CDw0lGAihYz' +
+    'M09h4EBgoAixaaaLsZ6ldmhAiwcEORkpLNlbgtQZM2saqAUXLAqJwLIgIsAEQc' +
+    'DI4eQLADVWxIo', 75, 4, 5);

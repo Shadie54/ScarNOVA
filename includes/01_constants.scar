@@ -45,26 +45,44 @@ const
   BAR_COLOR_TOLERANCE = 15;    
   
   // Vrecko pre harp˙ny (vraky) - kratöÌ dostrel, ale sprite vraku je v‰ËöÌ,
-  // preto potrebuje v‰Ëöiu vn˙torn˙ hranicu, nech sa nehæad· vo vlastnej grafike
-  HARPOON_POCKET_INNER_X = 40;   // +10px (26.8.2026) - klik niekedy padol do hitboxu ciela
-  HARPOON_POCKET_OFFSET_X = 250;
-  HARPOON_POCKET_INNER_Y = 28;   // +10px (26.8.2026)
-  HARPOON_POCKET_OFFSET_Y = 220;
+  // preto potrebuje v‰Ëöiu vn˙torn˙ hranicu, nech sa nehæad· vo vlastnej grafike.
+  // POZOR (26.10.2026): hodnoty su teraz v POLICKACH, nie pixeloch - povodne
+  // pevne pixelove konstanty (HARPOON_POCKET_INNER_X=40 atd., kalibrovane len
+  // pri 100% zoome) boli prevedene na policka cez cerstvo zmeranu 100%
+  // kalibraciu (PxPerTileX/Y, 14_zoom_control.scar) a FindAttackPosition
+  // (30_combat.scar) ich teraz pri kazdom volani prepocita spat na pixely
+  // podla AKTUALNEHO Config.ZoomLevel - predtym fungovali spravne len pri
+  // 100% zoome, pri inom zoome by vrecka sadli na zly bod.
+  HARPOON_POCKET_INNER_X_TILES = 1.3221;   // = 40px pri 100% zoome
+  HARPOON_POCKET_OFFSET_X_TILES = 8.2628;  // = 250px pri 100% zoome
+  HARPOON_POCKET_INNER_Y_TILES = 1.3162;   // = 28px pri 100% zoome
+  HARPOON_POCKET_OFFSET_Y_TILES = 10.3417; // = 220px pri 100% zoome
 
-  // Vrecko pre del· (NPC) - pÙvodnÈ hodnoty, zatiaæ bez nahl·senÈho problÈmu
-  CANNON_POCKET_INNER_X = 40;   // +10px (26.8.2026) - klik niekedy padol do hitboxu ciela
-  CANNON_POCKET_OFFSET_X = 150;
-  CANNON_POCKET_INNER_Y = 28;   // +10px (26.8.2026)
-  CANNON_POCKET_OFFSET_Y = 120;
+  // Vrecko pre del· (NPC) - rovnaky princip ako harpuny vyssie (policka,
+  // nie pixely - prepocet cez PxPerTileX/Y podla Config.ZoomLevel).
+  CANNON_POCKET_INNER_X_TILES = 1.3221;    // = 40px pri 100% zoome
+  CANNON_POCKET_OFFSET_X_TILES = 4.9577;   // = 150px pri 100% zoome
+  CANNON_POCKET_INNER_Y_TILES = 1.3162;    // = 28px pri 100% zoome
+  CANNON_POCKET_OFFSET_Y_TILES = 5.6410;   // = 120px pri 100% zoome
 
   // FindWaterInRing (20_movement.scar) / FindAttackPosition (30_combat.scar) -
-  // univerzalny prevod policko->pixel (zmerane z in-game "range" indikatorov,
-  // krizovo overene cez Harpoon aj Cannon dostrel - 24.8.2026), a bezpecnostna
-  // rezerva pre "daleky" (Board=false) rozsah pocitany z Config.Ship dostrelu.
-  PX_PER_TILE_X = 30.6;
-  PX_PER_TILE_Y = 21.4;
+  // bezpecnostna rezerva pre "daleky" (Board=false) rozsah pocitany z
+  // Config.Ship dostrelu. Samotny prevod policko->pixel (PX_PER_TILE_X/Y)
+  // uz NIE JE pevna konstanta - zavisi od zoomu, pozri PxPerTileX/Y a
+  // PxPerTileXByZoom/PxPerTileYByZoom tabulku v 14_zoom_control.scar
+  // (namerane priamo v hre 26.10.2026 pre vsetky Config.ZoomLevel stupne).
   FAR_RANGE_SAFETY_FACTOR = 0.75;
   FIND_WATER_IN_RING_ATTEMPTS = 20;
+
+  // ---------------------------------------------------------------------------
+  // EdgeRun (20_movement.scar) - alternativa k LongRangeTravel pri nudzovom
+  // uniku (HandleForceRepair) - unik k okraju CELEJ mapy (nie len vyrezu),
+  // cielene odsadeny od rohov (aby to nebolo vzdy presne roh).
+  // ---------------------------------------------------------------------------
+  EDGE_RUN_MM_EDGE_OFFSET = 4;      // ako blizko k okraju minimapy klikat (minimapa je len ~94x95px)
+  EDGE_RUN_MM_CORNER_MARGIN = 18;   // odsadenie od rohu minimapy pozdlz zvolenej strany
+  EDGE_RUN_VP_EDGE_OFFSET = 80;     // ako blizko k okraju vyrezu (Position.SeaMap) klikat
+  EDGE_RUN_VP_CORNER_MARGIN = 200;  // odsadenie od rohu vyrezu pozdlz zvolenej strany
 
   // Panel so sipkami na skryvanie/zobrazenie ability/quickbelt baru (Attack
   // tlacidlo je jeho sucastou) - offsety odvodene z realnych merani hraca
@@ -92,7 +110,8 @@ const
   
   CHESTMAP_COUNTDOWN_MIN_MS = 9000;  // ak countdown skonËÌ skÙr ako 9s, bolo to preruöenie 
   CHESTMAP_COUNTDOWN_DURATION_MS = 10000;  // fixn· dÂûka countdownu
-  CHESTMAP_TELEPORT_PAUSE_MS = 1500;       // dodatoËn· pauza na teleport/naËÌtanie 
+  CHESTMAP_TELEPORT_PAUSE_MS = 1500;       // dodatoËn· pauza na teleport/naËÌtanie 
+  EL_DORADO_RETRY_COOLDOWN_MS = 10000;      // po unikovom manevri (prerusena/nezacata countdown) cakaj aspon tolko pred dalsim pokusom o skok
   TRAVEL_PANEL_APPEAR_TIMEOUT_MS = 5000;    // BotMethods WaitForTravelTransition - ako dlho
                                              // cakat, kym sa travel panel (sipka) vobec objavi
   
@@ -207,5 +226,7 @@ const
 
   MAX_QUICKBELT_ENTRIES = 10;               // max poËet BM v Quickbelt zozname (sloty 0-9)   
   MAX_QB_ITEMS = 200;                       // strop poËtu poloûiek v master zozname Quickbelt itemov
+  MAX_ITEM_TASKS = 20;                      // strop poctu 'uloh' (podmienok pre auto-use item, Ulohy zalozka)
+  STACK_REFRESH_MARGIN_MS = 5000;           // stackovatelne itemy (Eye of Precision) - obnov tesne PRED vyprsanim trvania (nie kazdy cooldown, ked uz su vsetky stacky na maxime)
   MAX_ABILITIES = 40;                      // strop poctu abilities (talenty + cannon effects + kapitanske manevre) v Abilities[]
   BONUSMAP_MOVE_PIXEL_DISTANCE = 250;   // vzdialenosù klikacieho bodu od stredu seamap pri ˙stupovom pohybe (analog nemeckÈho pixeldistance=120-140, upravenÈ na n·ö seamap priestor)

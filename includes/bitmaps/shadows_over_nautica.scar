@@ -1,0 +1,62 @@
+// =============================================================================
+// EVENT: Shadows Over Nautica
+// Zdroj: https://board-en.seafight.com/threads/shadows-over-nautica.187195/ (FAQ)
+// NPC ciele eventu na klasickom mori - 3 parent lode + ich spawn NPC
+// (spawn = bezny samostatny ttNPC ciel, bez vazby na parenta v kode):
+//   Barge of Madness     -> Shadow Spider
+//   Vessel of the Damned -> Pumpkin King
+//   Worshipper Vessel    -> Restless Nones
+//
+// PLACEHOLDER nizsie - caka na realne bitmapy. Postup zachytenia:
+// pouzi SCAR Divi bitmap capture nastroj na obrazok NPC lode na mori (rovnako
+// ako pri ostatnych eventoch v tomto priecinku), vloz base64 string sem namiesto
+// 'DOPLN_REALNU_BASE64_BITMAPU_SEM', a over Tolerance/OffsetX/OffsetY podla
+// realnej velkosti/stredu bitmapy (hodnoty nizsie su len odhad, prevzate z
+// podobnych NPC v terror_from_the_deep.scar).
+// ODKOMENTOVAT az po doplneni realnej base64 bitmapy nizsie - a to RIADOK PO
+// RIADKU, len pre tie NPC, ktore uz maju realnu bitmapu - neplatny retazec by
+// spadol na TSCARBitmap.Create pri starte skriptu (LoadTargetBitmaps bezi hned
+// na zaciatku, nie je chranene try/except).
+// =============================================================================
+
+ AddTargetBitmap (ttNPC, 'Barge_of_Madness', 'Shadows Over Nautica', 1,
+     'deNqTYGBhaNl4Qza4Rju+o2/H/YDGFVxOWbG9W' +
+    '+L6tnI5ZRqm9dauupA+bW9Q8yqf2iU5sw5xOWYkTtwW2rYGyAAi4/Te+jUXuZ3' +
+    'SuBzTwOZUA7X71i9TiWrmcsoGm7OF0ykzsnNDQv82TsdMTscMt8r5ObMOAvVGd' +
+    'W6I7d0MNifdOK0HaA6Qwe2YDjRHJriawykLiLjACOIeTses0La1GdP3yoVUqcc' +
+    '0J0/aCTHHrnB6w5pLeokdqpEN4W1rQe5xTAca1bDmskxQNYdjFgiBTYO6xzFTL' +
+    'aa5eMGxlg3XK5edca9cADSHE2R1Rnzflq6td5rWXfGtW1qx7Ay3YxoQAQBNz3k' +
+    'G', 75, -3, -35);
+
+ AddTargetBitmap (ttNPC, 'Shadow_Spider', 'Shadows Over Nautica', 1,
+     'deNqTYGBhYLOMQUEWQBQNRGIe2bY5EybufWSc3' +
+    'AHkdm65pRFeDZEKbV4e37cJqDh/9gGgGiCjdtV5NstYJBSjElIJUQxE/A7JVct' +
+    'PO+ZPQTIHZFFC3+bQ5hXI5pQvOs5mhWxObOa03e7ls5VDyuUCip2LprdtvK4SW' +
+    'glUCTRHP6FFwjvXJLUDKGiY1IZsTlT7GjarOCQUCzSkcO6Rlg1XgYpLFhyzzOq' +
+    'DmA80J2/Wgca1lxrXXHYvmwMRzAOZMxFojlJwOQDsE2ic', 75, 0, -35);
+
+ AddTargetBitmap (ttNPC, 'Vessel_of_the_Damned', 'Shadows Over Nautica', 1,
+     'deNqTYGBh8K1bkjljH4d9God9KhDF9myO7FwPZ' +
+    'GTP3O9WMQ8iCEJ2UKSb0N6y8bqUXymEG929MbRlNVCBS+mcogXHweaAjEqbuju' +
+    'gcTmKOXapCNPscZqjEl7XtvGGTf5UIc98k7Teji23DFO68ZijFtnQu+Me0DTl8' +
+    'Dpkc4DOsC+aUb3iXN2qi41rL7tXzIeox2IOzGvh7WuBKutWX0Q2BwCxhmn0', 75, 25, -30);
+
+ AddTargetBitmap (ttNPC, 'Pumpkin_King', 'Shadows Over Nautica', 1,
+     'deNqTYGBhCGpcFtmxlt06AYhqVpwTcM4AMjSjG' +
+    '9o2XYcIstsAUSIEBTYuS5uyyzStp2vrbeeSWew2SSBkm1S17AzYnHUkmQNkuJf' +
+    'PBRplnNqNMKeJHHOAKLZnU/nik0qhVTBzlkd2roNIVS8/Azence0lvOYkSfoW5' +
+    '805COLaJlcuPQ0AkY1oIA==', 75, 0, -35);
+
+ AddTargetBitmap (ttNPC, 'Worshipper_Vessel', 'Shadows Over Nautica', 1,
+     'deNqTYGBhyJ17JGHizoSJuyDItng2l1tBx5bbK' +
+    'rHtXG6FmIjPq7Rk8WmPmqUuFQsLF57gdisCCvo0rChacJzTNR+GCoAIvzmiQTU' +
+    'BLWuyZh9On7Hfr2k1RNCpfGHzhmvu1YulQ+uUols8apcapE8EGgU2pw1oICYS8' +
+    'q/US+3v3HqnbfMt45xpYJNrddL6TbInFy441rLxRuP6qxkzDuinTeDzLGlcd1U' +
+    '5po0TmzkCvuW8nkVFC08WzD8ONFPYvwpolEhANQCDRG0m', 75, 0, -35);
+
+ AddTargetBitmap (ttNPC, 'Restless_Bones', 'Shadows Over Nautica', 1,
+     'deNqTYGBh8KpZlD/3CId9GhilxvdvTZq4Hcho3' +
+    '3xTJrACyAAi+8Lp5UtPARlh7WujujZABH1qF6dM2QlkRHdvSpu6G82c8LY1GdP' +
+    '3ABldW++oRDZAtHhWzc+fdxiXOcHNK4FWe9UsBpqjFtWoEdNiVzC9Ye1lj8r5Q' +
+    'Nnc2QfD2laLehcph9cWzDviW7cE1Zw0uDmGKV092+8CzQHqBaE1l4sXHvesWsj' +
+    'pAHKYdnxr3txDDWsuNa69HNOzScgjD5c5QORQNBMABgN5KA==', 75, 0, -35);

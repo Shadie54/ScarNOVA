@@ -96,7 +96,7 @@ end;
 
 // ConfigureAmmoVariants (hardcoded RegisterAmmoForVariant volania) bola
 // ODSTRANENA (Faza B) - municia sa teraz uplne riesi cez TargetLoadouts +
-// Quickbelt (AmmoSlotIndex), pozri ApplyTargetLoadoutsToRuntime volanu
+// Quickbelt (AmmoIdentifier), pozri ApplyTargetLoadoutsToRuntime volanu
 // nizsie po ProcessConfig. Ak nejake NPC/Monster/Loot potrebuje vlastnu
 // municiu, priraduj mu ju v NPC/Monsters zalozke formulara (dropdown
 // Municia), nie tu.
@@ -137,7 +137,7 @@ begin
   ProcessConfig;
 
   // Faza B: az TU su Config.TargetLoadouts[] realne naplnene (formular je
-  // zatvoreny) - premietne AllowFollow/AmmoSlotIndex kazdeho riadku do
+  // zatvoreny) - premietne AllowFollow/AmmoIdentifier kazdeho riadku do
   // runtime registrov (nahradza povodnu hardcoded ConfigureAmmoVariants).
   ApplyTargetLoadoutsToRuntime;
 

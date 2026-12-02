@@ -1,0 +1,10 @@
+// =============================================================================
+// AREA: Lava / Volcanic Wasteland (mapy 16-20)
+// Klasicke (non-event) NPC tejto oblasti - zatial prazdne, caka na presun
+// z LoadTargetBitmaps (05_bitmaps.scar) alebo pridanie novych zaznamov.
+//
+// Pouzitie: AddTargetBitmapArea(ttNPC, 'VariantName', 'Lava / Volcanic',
+//                                0, '<base64>', tolerance, offsetX, offsetY);
+//       alebo AddTargetBitmapDTMArea(ttNPC, 'VariantName', 'Lava / Volcanic',
+//                                     0, '<dtmString>', offsetX, offsetY);
+// =============================================================================

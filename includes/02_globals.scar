@@ -18,6 +18,15 @@ var
   MapThemes: array[1..MAX_MAP_THEMES] of TMapTheme;
 
   // ---------------------------------------------------------------------------
+  // Zoom -> policko->pixel tabulka (indexovane 0..10, t.j. Config.ZoomLevel/10)
+  // Naplnena v LoadZoomRangeTable (14_zoom_control.scar), citana cez
+  // PxPerTileX/Y - pouziva FindAttackPosition (30_combat.scar) na zoom-aware
+  // prepocet vreciek (26.10.2026).
+  // ---------------------------------------------------------------------------
+  PxPerTileXByZoom: array[0..10] of extended;
+  PxPerTileYByZoom: array[0..10] of extended;
+
+  // ---------------------------------------------------------------------------
   // Ciele, ktorÈ bot mÙûe loviù (bitmapy naviazanÈ na tÈmu)
   // ---------------------------------------------------------------------------
   TargetBitmaps: array[1..MAX_TARGET_BITMAPS] of TTargetBitmap;
@@ -31,7 +40,10 @@ var
   // UI prvky
   // ---------------------------------------------------------------------------
   LastCombatActionTime: integer;
-  LastPanelCheckTime: integer;      // NOVE - trottling pre EnsureAttackPanelOpen (MainTick)    
+  LastPanelCheckTime: integer;      // NOVE - trottling pre EnsureAttackPanelOpen (MainTick)    
+  LastElDoradoEscapeTime: integer;   // throttling pre TryEnterChestMap unikovy manever (33_el_dorado.scar)
+  LastRepairCheckHp: integer;        // posledne namerane HP% (HandleRepair) - detekcia realneho rastu HP
+  ItemUsedSinceLastVoodooCheck: boolean; // true = od posledneho Voodoo vzorkovania (WaitForTargetDestroyed) sa pouzil item
        
   // ---------------------------------------------------------------------------
   // UI bitmapy (nez·vislÈ od mapovej tÈmy)
@@ -105,6 +117,8 @@ var
   ItemSlotVariantSlots: array[1..MAX_ITEM_SLOT_VARIANTS] of TQBSlotFlags;
   ItemSlotVariantCount: integer;
 
-  ItemLastUsedTick: array[1..10] of integer;   // cas posledneho pouzitia kazdeho QB slotu (Krok 3)
+  ItemLastUsedTick: array[1..10] of integer;   // cas posledneho pouzitia kazdeho QB slotu (Krok 3)
+  ItemStackCount: array[1..10] of integer;     // aktualny pocet stackov (stackovatelne itemy, napr. Eye of Precision)
+  ItemStackExpiresAt: array[1..10] of integer; // kedy vyprsi aktualne trvanie/stack efektu (GetSystemTime)
   
   CurrentMinimapMode: TMinimapMode;

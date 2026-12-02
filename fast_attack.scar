@@ -1,0 +1,38 @@
+program FastAttack;
+
+// =============================================================================
+// FAST_ATTACK.SCAR
+// Jednoduchy testovaci skript - rychlo striedavo stlaca N (ToggleOpponent)
+// a F (Fire/Attack), s malym nahodnym oneskorenim medzi kazdym stlacenim
+// (aby to nevyzeralo uplne strojovo pravidelne). Nezavisly od ostatnych
+// ScarNOVA suborov (ziadne {$I includes\...}) - sluzi len na rychly
+// test/diagnostiku, nie je sucastou bota.
+//
+// Spustenie: hra musi byt aktivne okno (focus), cielena lod uz vybrata.
+// Zastavenie: Stop tlacidlo v SCAR Divi (skript bezi v nekonecnej slucke).
+// =============================================================================
+
+const
+  KEY_N = 78;   // ToggleOpponent (prepni cielovu lod/NPC)
+  KEY_F = 70;   // Fire/Attack (strielaj)
+
+  BASE_DELAY_MS = 1000;     // zakladne oneskorenie medzi kazdym stlacenim
+  RANDOM_DELAY_MS = 500;   // + nahodnych 0..RANDOM_DELAY_MS navyse (jitter, aby intervaly neboli vzdy presne rovnake)
+
+// -----------------------------------------------------------------------------
+// Kratka nahodna pauza medzi stlaceniami - uprav BASE_DELAY_MS/RANDOM_DELAY_MS
+// vyssie podla potreby (rychlejsie/pomalsie, viac/menej nahodnosti).
+// -----------------------------------------------------------------------------
+procedure RandomDelay;
+begin
+  Wait(BASE_DELAY_MS + Random(RANDOM_DELAY_MS));
+end;
+
+begin
+  repeat
+    PressVKey(KEY_N);
+    RandomDelay;
+    PressVKey(KEY_F);
+    RandomDelay;
+  until false;
+end.
